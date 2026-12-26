@@ -1,0 +1,13 @@
+{
+  "name": "@promptdock/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PromptDock 核心库（提示词引擎 / 模板 / 服务层，随 P1 起填充）",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}

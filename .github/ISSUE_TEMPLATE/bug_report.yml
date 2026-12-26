@@ -1,0 +1,45 @@
+name: Bug 报告
+description: 软件出问题了 / 行为不符合预期
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量把信息填全，尤其是日志里的报错原文。
+  - type: input
+    id: version
+    attributes:
+      label: 软件版本
+      placeholder: '例如 v0.1.0'
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: 操作系统
+      options:
+        - Windows 11
+        - Windows 10
+        - 其它（请在描述里写明）
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么
+      description: 实际现象 + 复现步骤
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你期望的结果
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: 报错 / 日志
+      render: text
+    validations:
+      required: false
