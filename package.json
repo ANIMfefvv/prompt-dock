@@ -1,8 +1,8 @@
 {
   "name": "prompt-dock",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "PromptDock（提示坞）— 与豆包双向互通的 Prompt 工作台（Electron 桌面端，P0 脚手架）",
+  "description": "PromptDock（提示坞）— 与豆包双向互通的 Prompt 工作台（Electron 桌面端，P1 核心闭环（豆包网页驱动 + 优化/迭代/历史））",
   "license": "AGPL-3.0-only",
   "author": "PromptDock contributors",
   "engines": {

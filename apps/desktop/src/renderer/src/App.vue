@@ -1,33 +1,213 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import Workbench from './components/Workbench.vue'
+import HistoryList from './components/HistoryList.vue'
+import SettingsView from './components/SettingsView.vue'
 
 const info = ref<AppInfo | null>(null)
+const tab = ref<'workbench' | 'settings'>('workbench')
+const history = ref<HistoryRow[]>([])
+const activeId = ref<string | null>(null)
+const historyLoaded = ref(false)
+const settings = ref<Record<string, unknown>>({})
+const settingsReady = ref(false)
 
-interface RoadmapItem {
-  version: string
-  phase: string
-  title: string
-  status: 'current' | 'next' | 'planned'
+const status = ref<DoubaoStatus | null>(null)
+const dockOpen = ref(false)
+const dockBody = ref<HTMLElement | null>(null)
+
+let statusTimer: number | null = null
+let statusBusy = false
+let offOptimize: (() => void) | null = null
+let resizeObs: ResizeObserver | null = null
+let historyRefreshTimer: number | null = null
+
+function msg(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
 }
 
-const roadmap: RoadmapItem[] = [
-  { version: 'v0.1.0', phase: 'P0', title: '脚手架（工程骨架 / 打包 / CI / 开源文件）', status: 'current' },
-  { version: 'v0.2.0', phase: 'P1', title: '豆包网页驱动 + 核心闭环（优化 / 迭代 / 历史）', status: 'next' },
-  { version: 'v0.3.0', phase: 'P2', title: '双向 MCP（本地 HTTP MCP 服务 ↔ 豆包连接器）', status: 'planned' },
-  { version: 'v0.4.0', phase: 'P3', title: '全套工作台（模板 / Pro / 变量 / 评测 / 收藏 / 上下文）', status: 'planned' },
-  { version: 'v0.5.0', phase: 'P4', title: '图像 / 视频 + 可插拔 Provider（Ark / OpenAI 兼容 / Ollama）', status: 'planned' },
-  { version: 'v1.0.0', phase: 'P5', title: 'PromptOptimizer 迁移 + i18n + 公开发布', status: 'planned' },
-  { version: 'v1.1.0', phase: 'P6', title: '豆包桌面客户端 UI 自动化 + macOS 预留', status: 'planned' }
-]
-
-const statusText: Record<RoadmapItem['status'], string> = {
-  current: '当前版本',
-  next: '下一版',
-  planned: '计划中'
+// ---------- 历史 ----------
+async function refreshHistory(): Promise<void> {
+  try {
+    history.value = await window.promptdock.history.list({ limit: 100 })
+    historyLoaded.value = true
+  } catch (e) {
+    console.error('[history]', msg(e))
+  }
 }
+
+function scheduleHistoryRefresh(): void {
+  if (historyRefreshTimer !== null) return
+  historyRefreshTimer = window.setTimeout(() => {
+    historyRefreshTimer = null
+    void refreshHistory()
+  }, 120)
+}
+
+function onSelectHistory(id: string): void {
+  activeId.value = id === '' ? null : id
+}
+
+async function onRemoveHistory(id: string): Promise<void> {
+  if (!window.confirm('删除这条历史记录？')) return
+  try {
+    await window.promptdock.history.delete(id)
+    if (activeId.value === id) activeId.value = null
+    await refreshHistory()
+  } catch (e) {
+    console.error('[history delete]', msg(e))
+  }
+}
+
+// ---------- 豆包状态 & 内嵌窗口 ----------
+async function refreshStatus(): Promise<void> {
+  if (statusBusy) return
+  statusBusy = true
+  try {
+    status.value = await window.promptdock.doubao.status()
+  } catch {
+    /* ignore */
+  } finally {
+    statusBusy = false
+  }
+}
+
+function rectOfDock(): Bounds | null {
+  const el = dockBody.value
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  if (r.width < 2 || r.height < 2) return null
+  return { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) }
+}
+
+function pushDockBounds(): void {
+  if (!dockOpen.value) return
+  const b = rectOfDock()
+  if (!b) return
+  void window.promptdock.doubao.setBounds(b)
+}
+
+async function openDock(): Promise<void> {
+  dockOpen.value = true
+  await nextTick()
+  const b = rectOfDock()
+  if (b) {
+    try {
+      status.value = await window.promptdock.doubao.show(b)
+    } catch (e) {
+      console.error('[dock show]', msg(e))
+    }
+  }
+}
+
+async function closeDock(): Promise<void> {
+  dockOpen.value = false
+  try {
+    await window.promptdock.doubao.hide()
+  } catch {
+    /* ignore */
+  }
+  void refreshStatus()
+}
+
+function toggleDock(): void {
+  if (dockOpen.value) void closeDock()
+  else void openDock()
+}
+
+async function reloadDoubao(): Promise<void> {
+  try {
+    status.value = await window.promptdock.doubao.reload()
+  } catch (e) {
+    console.error('[doubao reload]', msg(e))
+  }
+}
+
+const statusChip = computed<{ text: string; cls: string; title: string }>(() => {
+  const s = status.value
+  if (!s || !s.viewCreated) {
+    return { text: '豆包：未连接', cls: 'off', title: '点这里打开内嵌豆包网页并登录' }
+  }
+  if (s.loadError) {
+    return { text: '豆包：加载失败', cls: 'bad', title: s.loadError }
+  }
+  if (!s.loaded) {
+    return { text: '豆包：加载中…', cls: 'wait', title: '豆包页面正在加载' }
+  }
+  if (s.loggedIn) {
+    return { text: '豆包：已登录', cls: 'ok', title: s.loginBy === 'input' ? '页面输入框可用' : '检测到登录 cookie' }
+  }
+  return {
+    text: '豆包：游客态 · 点此登录',
+    cls: 'warn',
+    title: '豆包网页未登录：游客也能有限对话（实测可用），登录后更稳定。点此打开内嵌豆包窗口扫码/手机号登录。'
+  }
+})
+
+const dockHint = computed<string>(() => {
+  const s = status.value
+  if (!s || !s.loaded) return '正在加载 doubao.com …'
+  if (s.loggedIn) return '已登录：可以收起此窗口，工作台会直接驱动豆包。'
+  return '当前是游客态（也能对话，但次数可能受限）：建议用豆包 App 扫码或手机号登录一次，之后长期免登录。'
+})
+
+// ---------- 生命周期 ----------
+watch(tab, async () => {
+  await nextTick()
+  pushDockBounds()
+})
 
 onMounted(async () => {
-  info.value = await window.promptdock.getAppInfo()
+  try {
+    info.value = await window.promptdock.getAppInfo()
+  } catch (e) {
+    console.error('[info]', msg(e))
+  }
+  try {
+    settings.value = await window.promptdock.settings.getAll()
+  } catch {
+    settings.value = {}
+  }
+  settingsReady.value = true
+  await refreshHistory()
+  await refreshStatus()
+
+  offOptimize = window.promptdock.optimize.onEvent((ev) => {
+    if (ev.type === 'created' || ev.type === 'done' || ev.type === 'error' || ev.type === 'cancelled') {
+      scheduleHistoryRefresh()
+      void refreshStatus()
+    }
+  })
+
+  // 每 5 秒刷一次豆包状态：任务第一次创建内嵌页面后，右上角芯片也能跟着变（未连接 → 加载中 → 已登录/游客态）
+  statusTimer = window.setInterval(() => {
+    void refreshStatus()
+  }, 5000)
+
+  window.addEventListener('resize', pushDockBounds)
+  if (dockBody.value) {
+    resizeObs = new ResizeObserver(() => pushDockBounds())
+    resizeObs.observe(dockBody.value)
+  }
+})
+
+onUnmounted(() => {
+  if (statusTimer !== null) window.clearInterval(statusTimer)
+  if (historyRefreshTimer !== null) window.clearTimeout(historyRefreshTimer)
+  offOptimize?.()
+  resizeObs?.disconnect()
+  window.removeEventListener('resize', pushDockBounds)
+})
+
+watch(dockOpen, async (open) => {
+  await nextTick()
+  resizeObs?.disconnect()
+  resizeObs = null
+  if (dockBody.value) {
+    resizeObs = new ResizeObserver(() => pushDockBounds())
+    resizeObs.observe(dockBody.value)
+  }
+  if (open) pushDockBounds()
 })
 </script>
 
@@ -41,53 +221,63 @@ onMounted(async () => {
           <div class="brand-sub">与豆包双向互通的 Prompt 工作台</div>
         </div>
       </div>
-      <div class="version-chip">v{{ info?.version ?? '0.1.0' }} · {{ info?.phase ?? 'P0' }} {{ info?.phaseLabel ?? '脚手架' }}</div>
+
+      <nav class="tabs">
+        <button class="tab" :class="{ active: tab === 'workbench' }" @click="tab = 'workbench'">工作台</button>
+        <button class="tab" :class="{ active: tab === 'settings' }" @click="tab = 'settings'">设置</button>
+      </nav>
+
+      <div class="top-right">
+        <button class="status-chip" :class="statusChip.cls" :title="statusChip.title" @click="toggleDock">
+          <span class="dot" />
+          {{ statusChip.text }}
+        </button>
+        <span class="version-chip">v{{ info?.version ?? '0.2.0' }} · {{ info?.phase ?? 'P1' }} {{ info?.phaseLabel ?? '核心闭环' }}</span>
+      </div>
     </header>
 
-    <main class="main">
-      <section class="hero">
-        <div class="hero-badge">✅ P0 脚手架已就绪</div>
-        <h1>工程骨架已跑通，下一版接豆包。</h1>
-        <p>
-          Electron + Vue 3 + TypeScript + Vite 的最小可运行窗口；已内置安全基线（上下文隔离 / 沙箱 /
-          禁用 Node / 新窗与跨源导航拦截），并配好 NSIS 安装包与 GitHub CI / Release 工作流。
-        </p>
-      </section>
+    <main class="main-area">
+      <div class="content">
+        <aside v-if="tab === 'workbench'" class="sidebar">
+          <div class="side-title">历史记录</div>
+          <HistoryList
+            :items="history"
+            :active-id="activeId"
+            @select="onSelectHistory"
+            @remove="onRemoveHistory"
+          />
+          <div v-if="historyLoaded && history.length === 0" class="side-tip">每次优化 / 迭代都会自动存在本机数据库</div>
+        </aside>
 
-      <section class="grid">
-        <div class="card">
-          <div class="card-title">运行环境</div>
-          <dl class="kv">
-            <div><dt>应用版本</dt><dd>{{ info?.version ?? '—' }}</dd></div>
-            <div><dt>Electron</dt><dd>{{ info?.electron ?? '—' }}</dd></div>
-            <div><dt>Chromium</dt><dd>{{ info?.chromium ?? '—' }}</dd></div>
-            <div><dt>Node</dt><dd>{{ info?.node ?? '—' }}</dd></div>
-            <div><dt>平台</dt><dd>{{ info?.platform ?? '—' }} · {{ info?.arch ?? '—' }}</dd></div>
-          </dl>
+        <section class="stage">
+          <template v-if="tab === 'workbench'">
+            <Workbench
+              v-if="settingsReady"
+              :active-id="activeId"
+              :settings="settings"
+              @changed="scheduleHistoryRefresh"
+            />
+          </template>
+          <SettingsView
+            v-else
+            :info="info"
+            :status="status"
+            :settings="settings"
+            @refresh-status="refreshStatus"
+          />
+        </section>
+      </div>
+
+      <section v-if="dockOpen" class="dock">
+        <div class="dock-head">
+          <div class="dock-title">豆包连接 <span class="dock-hint">{{ dockHint }}</span></div>
+          <div class="dock-actions">
+            <button class="mini" @click="reloadDoubao">刷新页面</button>
+            <button class="mini" @click="closeDock">收起</button>
+          </div>
         </div>
-
-        <div class="card">
-          <div class="card-title">本版包含</div>
-          <ul class="checklist">
-            <li>pnpm workspace：<code>apps/desktop</code> + <code>packages/core</code></li>
-            <li>最小 Electron 窗口 + <code>app:get-info</code> IPC 示例</li>
-            <li>electron-builder（NSIS）打包配置</li>
-            <li>LICENSE（AGPL-3.0-only）、README、CHANGELOG、CONTRIBUTING、SECURITY</li>
-            <li>.github：CI、Release 工作流、Issue / PR 模板</li>
-          </ul>
-        </div>
-      </section>
-
-      <section class="card roadmap">
-        <div class="card-title">路线图（一阶段一版本，一版本一文件夹）</div>
-        <ul class="roadmap-list">
-          <li v-for="item in roadmap" :key="item.version" :class="['roadmap-item', item.status]">
-            <span class="roadmap-ver">{{ item.version }}</span>
-            <span class="roadmap-phase">{{ item.phase }}</span>
-            <span class="roadmap-title">{{ item.title }}</span>
-            <span class="roadmap-status">{{ statusText[item.status] }}</span>
-          </li>
-        </ul>
+        <!-- WebContentsView 会盖在这块区域上（由主进程按此元素的位置/大小摆放） -->
+        <div ref="dockBody" class="dock-body" />
       </section>
     </main>
 
@@ -106,13 +296,14 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
 }
 
 .topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 16px 28px;
+  gap: 22px;
+  padding: 12px 22px;
   border-bottom: 1px solid var(--border);
   background: rgba(15, 17, 21, 0.72);
   backdrop-filter: blur(10px);
@@ -121,13 +312,12 @@ onMounted(async () => {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
-
 .logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   display: grid;
   place-items: center;
@@ -135,188 +325,206 @@ onMounted(async () => {
   letter-spacing: 0.5px;
   color: #fff;
 }
-
 .brand-name {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
+  line-height: 1.25;
 }
-
 .brand-cn {
   font-weight: 500;
   color: var(--text-dim);
   margin-left: 2px;
 }
-
 .brand-sub {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-dim);
 }
 
-.version-chip {
+.tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+}
+.tab {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  padding: 5px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.tab.active {
+  background: rgba(91, 140, 255, 0.18);
+  color: var(--text);
+}
+
+.top-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.status-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text);
+  cursor: pointer;
   font-size: 12.5px;
+}
+.status-chip .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+.status-chip.ok {
+  border-color: rgba(61, 220, 151, 0.4);
+}
+.status-chip.ok .dot {
+  background: var(--ok);
+}
+.status-chip.warn {
+  border-color: rgba(240, 178, 74, 0.5);
+}
+.status-chip.warn .dot {
+  background: var(--warn);
+}
+.status-chip.bad {
+  border-color: rgba(255, 92, 92, 0.5);
+}
+.status-chip.bad .dot {
+  background: #ff7b7b;
+}
+.status-chip.wait .dot {
+  background: var(--accent);
+}
+
+.version-chip {
+  font-size: 12px;
   padding: 5px 12px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--bg-elev);
   color: var(--text-dim);
+  white-space: nowrap;
 }
 
-.main {
+.main-area {
   flex: 1;
-  overflow: auto;
-  padding: 28px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  max-width: 1080px;
-  width: 100%;
-  margin: 0 auto;
+  gap: 12px;
+  padding: 14px 18px;
 }
 
-.hero h1 {
-  margin: 10px 0 6px;
-  font-size: 26px;
-  letter-spacing: 0.2px;
+.content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 14px;
 }
 
-.hero p {
-  margin: 0;
-  color: var(--text-dim);
-  max-width: 760px;
-}
-
-.hero-badge {
-  display: inline-block;
-  font-size: 12.5px;
-  color: var(--ok);
-  border: 1px solid rgba(61, 220, 151, 0.35);
-  background: rgba(61, 220, 151, 0.08);
-  border-radius: 999px;
-  padding: 2px 12px;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-}
-
-.card {
+.sidebar {
+  width: 252px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 18px 20px;
+  padding: 12px;
 }
-
-.card-title {
-  font-size: 13px;
+.side-title {
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-dim);
   letter-spacing: 0.4px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
+}
+.side-tip {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--text-dim);
 }
 
-.kv {
-  margin: 0;
-  display: grid;
-  gap: 8px;
+.stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }
 
-.kv > div {
+.dock {
+  height: 44%;
+  min-height: 260px;
   display: flex;
+  flex-direction: column;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.dock-head {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 6px;
-  border-bottom: 1px dashed var(--border);
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev-2);
 }
-
-.kv > div:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
+.dock-title {
+  font-size: 13px;
+  font-weight: 600;
 }
-
-.kv dt {
+.dock-hint {
+  margin-left: 10px;
+  font-weight: 400;
   color: var(--text-dim);
+  font-size: 12px;
 }
-
-.kv dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.checklist {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
+.dock-actions {
+  display: flex;
   gap: 8px;
 }
-
-.checklist li::before {
-  content: '✓ ';
-  color: var(--ok);
-}
-
-.roadmap-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 6px;
-}
-
-.roadmap-item {
-  display: grid;
-  grid-template-columns: 74px 40px 1fr auto;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--bg-elev-2);
+.mini {
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
   color: var(--text-dim);
-}
-
-.roadmap-item.current {
-  color: var(--text);
-  outline: 1px solid rgba(91, 140, 255, 0.55);
-  background: rgba(91, 140, 255, 0.1);
-}
-
-.roadmap-item.next {
-  color: var(--text);
-}
-
-.roadmap-ver {
-  font-weight: 700;
-}
-
-.roadmap-phase {
+  border-radius: 8px;
+  padding: 4px 12px;
   font-size: 12px;
-  color: var(--text-dim);
+  cursor: pointer;
 }
-
-.roadmap-status {
-  font-size: 12px;
+.mini:hover {
+  color: var(--text);
+  border-color: rgba(91, 140, 255, 0.5);
 }
-
-.roadmap-item.current .roadmap-status {
-  color: var(--ok);
-}
-
-.roadmap-item.next .roadmap-status {
-  color: var(--warn);
+.dock-body {
+  flex: 1;
+  background: #0d1016;
 }
 
 .footer {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 10px 28px;
+  padding: 7px 22px;
   border-top: 1px solid var(--border);
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 11.5px;
 }
-
 .spacer {
   flex: 1;
 }
