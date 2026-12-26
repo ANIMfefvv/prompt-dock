@@ -9,11 +9,11 @@ const emit = defineEmits<{
   (e: 'remove', id: string): void
 }>()
 
-const STATUS_MARK: Record<HistoryStatus, string> = {
-  running: '…',
-  done: '✓',
-  error: '!',
-  cancelled: '⊘'
+const STATUS_DOT: Record<HistoryStatus, string> = {
+  running: 'warn',
+  done: 'ok',
+  error: 'bad',
+  cancelled: ''
 }
 
 function titleOf(h: HistoryRow): string {
@@ -32,25 +32,37 @@ function timeOf(ts: number): string {
 
 <template>
   <div class="hist">
-    <button class="new-btn" @click="emit('select', '')">＋ 新建优化</button>
+    <button class="new-btn" @click="emit('select', '')">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      新建优化
+    </button>
 
-    <div v-if="items.length === 0" class="empty">还没有历史记录</div>
+    <div v-if="items.length === 0" class="empty">
+      <div class="empty-title">还没有历史记录</div>
+      <div class="empty-sub">每次优化 / 迭代都会自动存在本机</div>
+    </div>
 
     <ul v-else class="list">
       <li
         v-for="h in items"
         :key="h.id"
         class="item"
-        :class="{ active: h.id === activeId, ['st-' + h.status]: true }"
+        :class="{ active: h.id === activeId }"
         @click="emit('select', h.id)"
       >
-        <div class="row1">
-          <span class="kind">{{ h.kind === 'iterate' ? '迭代' : '优化' }}</span>
-          <span class="status">{{ STATUS_MARK[h.status] ?? '' }} {{ h.status }}</span>
-          <span class="time">{{ timeOf(h.createdAt) }}</span>
-          <button class="del" title="删除这条记录" @click.stop="emit('remove', h.id)">✕</button>
-        </div>
         <div class="title">{{ titleOf(h) }}</div>
+        <div class="sub">
+          <span class="dot" :class="STATUS_DOT[h.status]" />
+          <span class="kind">{{ h.kind === 'iterate' ? '迭代' : '优化' }}</span>
+          <span class="time">{{ timeOf(h.createdAt) }}</span>
+          <button class="icon-btn del" title="删除这条记录" @click.stop="emit('remove', h.id)">
+            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
       </li>
     </ul>
   </div>
@@ -66,100 +78,102 @@ function timeOf(ts: number): string {
 }
 
 .new-btn {
-  width: 100%;
-  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
   border-radius: 10px;
-  border: 1px dashed rgba(91, 140, 255, 0.55);
-  background: rgba(91, 140, 255, 0.08);
-  color: var(--text);
+  border: none;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  font-size: 13.5px;
+  transition: background 0.15s ease;
+  flex-shrink: 0;
 }
 .new-btn:hover {
-  background: rgba(91, 140, 255, 0.16);
+  background: var(--accent-ring);
 }
 
 .empty {
-  color: var(--text-dim);
-  font-size: 12.5px;
+  padding: 26px 6px 10px;
   text-align: center;
-  padding: 18px 0;
+}
+.empty-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+.empty-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
 }
 
 .list {
   list-style: none;
-  margin: 0;
-  padding: 0;
+  margin: 0 -4px;
+  padding: 0 4px;
   flex: 1;
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .item {
-  padding: 8px 10px;
+  padding: 8px 10px 7px;
   border-radius: 10px;
-  border: 1px solid transparent;
-  background: var(--bg-elev-2);
   cursor: pointer;
+  transition: background 0.12s ease;
 }
 .item:hover {
-  border-color: var(--border);
+  background: var(--bg-hover);
 }
 .item.active {
-  border-color: rgba(91, 140, 255, 0.65);
-  background: rgba(91, 140, 255, 0.12);
+  background: var(--accent-soft);
 }
-
-.row1 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  color: var(--text-dim);
-}
-.kind {
-  color: var(--text);
-  font-size: 11.5px;
-  padding: 0 6px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-}
-.item.st-run .status {
-  color: var(--warn);
-}
-.item.st-done .status {
-  color: var(--ok);
-}
-.item.st-error .status {
-  color: #ff9d9d;
-}
-.time {
-  margin-left: auto;
-}
-.del {
-  border: none;
-  background: transparent;
-  color: var(--text-dim);
-  cursor: pointer;
-  font-size: 11px;
-  padding: 0 2px;
-  opacity: 0;
-}
-.item:hover .del {
-  opacity: 0.8;
-}
-.del:hover {
-  color: #ff9d9d;
+.item.active .title {
+  color: var(--accent);
 }
 
 .title {
-  margin-top: 3px;
-  font-size: 12.5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--text);
+}
+
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+}
+.kind {
+  color: var(--text-dim);
+}
+.time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.del {
+  width: 20px;
+  height: 20px;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.item:hover .del {
+  opacity: 0.9;
+}
+.del:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
 }
 </style>

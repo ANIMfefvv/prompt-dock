@@ -28,6 +28,7 @@ interface Bounds {
 interface HistoryRow {
   id: string
   parentId: string | null
+  contextId: string | null
   kind: 'optimize' | 'iterate'
   mode: string
   input: string
@@ -108,8 +109,41 @@ interface JobStartResult {
   historyId: string
 }
 
+interface AuditRow {
+  id: string
+  ts: number
+  tool: string
+  argsSummary: string | null
+  resultSummary: string | null
+  ok: boolean
+  error: string | null
+  durationMs: number | null
+  rolledBack: boolean
+  hasSnapshot: boolean
+}
+
+interface McpStatus {
+  enabled: boolean
+  running: boolean
+  port: number
+  url: string
+  token: string
+  since: number | null
+  error: string | null
+  toolCount: number
+}
+
+interface RollbackResult {
+  ok: boolean
+  message: string
+}
+
 interface PromptDockApi {
   getAppInfo(): Promise<AppInfo>
+  app: {
+    theme(): Promise<'light' | 'dark'>
+    onTheme(cb: (theme: 'light' | 'dark') => void): () => void
+  }
   doubao: {
     status(): Promise<DoubaoStatus>
     show(bounds: Bounds): Promise<DoubaoStatus>
@@ -126,13 +160,23 @@ interface PromptDockApi {
     onEvent(cb: (ev: JobEvent) => void): () => void
   }
   history: {
-    list(opts?: { limit?: number; offset?: number }): Promise<HistoryRow[]>
+    list(opts?: { limit?: number; offset?: number; contextId?: string }): Promise<HistoryRow[]>
     get(id: string): Promise<HistoryRow | null>
     delete(id: string): Promise<boolean>
   }
   settings: {
     getAll(): Promise<Record<string, unknown>>
     set(key: string, value: unknown): Promise<Record<string, unknown>>
+  }
+  mcp: {
+    status(): Promise<McpStatus>
+    setEnabled(enabled: boolean): Promise<McpStatus>
+    setPort(port: number): Promise<McpStatus>
+    restart(): Promise<McpStatus>
+    regenerateToken(): Promise<McpStatus>
+    auditList(opts?: { limit?: number; offset?: number }): Promise<AuditRow[]>
+    auditClear(): Promise<boolean>
+    rollback(auditId: string): Promise<RollbackResult>
   }
 }
 

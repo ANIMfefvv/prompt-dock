@@ -2,6 +2,57 @@
 
 本文件记录每个版本的变化。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+> 从 v0.3.0 起，每个版本的正文由 `Highlights` / `Changes` / `Fixes` 三个英文小节组成，**每条一行中文 + 一行英文**；GitHub Release 正文由 `scripts/release-notes.mjs` 从本文件自动生成（再追加 `Commits` 与 `Full Changelog`）。改 Release 文案只改这里。
+
+## [0.3.0] - 2026-12-27
+
+**阶段：P2 双向 MCP**（本地 MCP 服务 30 个工具 + Apple 风界面重设计 + 安装向导与免安装 zip 双产物 + 双语官网 + 发布说明自动化）
+
+### Highlights
+
+- **双向 MCP 落地**：内置本地 MCP 服务（Streamable HTTP，`http://127.0.0.1:18765/mcp`），30 个工具 + 2 个资源 + 20 个内置 Prompt，豆包 / Cursor / Claude Code 等任意 MCP 客户端都能直接调用。
+  Bidirectional MCP is here: a built-in local MCP server (Streamable HTTP at `http://127.0.0.1:18765/mcp`) exposing 30 tools, 2 resources and 20 built-in prompts to Doubao, Cursor, Claude Code or any MCP client.
+- **全新界面**：按苹果软件产品的设计语言重做整套界面 —— 浅色为主、跟随系统深色，分段控件、iOS 风开关、分组卡片，重做工作台 / 历史 / 设置，并新增 MCP 面板。
+  A brand-new interface, redesigned with Apple's design language: light-first with automatic dark mode, segmented controls, iOS-style switches and grouped cards across the workbench, history, settings and the new MCP panel.
+- **两种下载形态**：`PromptDock-Setup-0.3.0-win-x64.exe`（安装向导：可选安装目录、创建桌面与开始菜单快捷方式）与 `PromptDock-0.3.0-win-x64.zip`（免安装绿色版，解压后直接运行 `PromptDock.exe`）。
+  Two download formats: `PromptDock-Setup-0.3.0-win-x64.exe` (installer wizard with directory picker and desktop/Start-menu shortcuts) and `PromptDock-0.3.0-win-x64.zip` (portable — unzip and run `PromptDock.exe`).
+- **发布说明自动化**：CHANGELOG 双语单一数据源，Release 正文自动生成 Highlights / Changes / Fixes + Commits + Full Changelog，标题统一为 `PromptDock: vX.Y.Z`。
+  Automated release notes: the bilingual CHANGELOG is the single source; every Release body is generated with Highlights / Changes / Fixes plus a Commits list and Full Changelog link, titled `PromptDock: vX.Y.Z`.
+- **双语官网**：新增 GitHub Pages 站点（中 / EN 一键切换）`https://animfefvv.github.io/prompt-dock/`，推送 `main` 自动部署。
+  A bilingual landing site on GitHub Pages (`https://animfefvv.github.io/prompt-dock/`, one-click 中文 / EN switch), deployed automatically on every push to `main`.
+
+### Changes
+
+- MCP 服务只监听 `127.0.0.1`，每个请求校验 `Host` 头与 `Authorization: Bearer <64 位随机令牌>`（恒定时间比较）；令牌可在「设置 → MCP 服务」里显示 / 复制 / 重新生成，端口可改并一键重启。
+  The MCP server binds to `127.0.0.1` only and checks both the `Host` header and `Authorization: Bearer <64-char random token>` (constant-time compare) on every request; show / copy / regenerate the token, change the port and restart from Settings → MCP.
+- 30 个 MCP 工具：优化 8（`optimize_prompt` / `optimize_message` / `iterate_prompt` / `evaluate_prompt` / `rewrite_from_evaluation` / `compare_prompt` / `extract_variables` / `generate_variable_values`）、模板 4（`list_templates` / `get_template` / `save_template` / `delete_template`）、收藏 5、历史 2（`list_history` / `get_history`）、上下文 3（`list_contexts` / `create_context` / `switch_context`）、图像视频 4（`optimize_image_prompt` / `optimize_video_prompt` / `generate_image` / `generate_video`）、系统 4（`get_status` / `list_models` / `set_setting` / `export_data`）。
+  Thirty MCP tools: 8 for optimization, 4 for templates, 5 for favorites, 2 for history, 3 for contexts, 4 for image/video prompts, and 4 system tools (`get_status` / `list_models` / `set_setting` / `export_data`).
+- `generate_image` / `generate_video` 在 v0.3.0 为占位工具：调用会返回明确提示「v0.5.0 接入」，可先用 `optimize_image_prompt` / `optimize_video_prompt` 生成提示词。
+  `generate_image` / `generate_video` are placeholders in v0.3.0 and return a clear “coming in v0.5.0” message; use `optimize_image_prompt` / `optimize_video_prompt` to craft prompts for now.
+- 模板与收藏同时作为 MCP Resources 暴露（`promptdock://templates`、`promptdock://favorites`），20 个内置模板同时注册为 MCP Prompts（`builtin_writing-polish` 等，变量自动成为参数）。
+  Templates and favorites are also exposed as MCP resources (`promptdock://templates`, `promptdock://favorites`), and all 20 built-in templates are registered as MCP prompts with their variables as arguments.
+- MCP 调用审计：每次工具调用写入 `mcp_audit` 并在 MCP 面板展示；写操作（收藏 / 模板 / 上下文 / 设置）带快照，可一键回滚。
+  MCP call auditing: every tool call is logged to `mcp_audit` and shown in the MCP panel; write operations (favorites / templates / contexts / settings) carry snapshots and can be rolled back with one click.
+- 数据层：新增 `favorites`（分类 / 标签 / 版本号）、`templates`（20 个原创内置模板启动时自动播种，内置模板不可改删）、`contexts`（默认项目 + 切换）、`history.context_id`、`settings` 删除支持；旧库启动时自动迁移。
+  Data layer: new `favorites` (categories / tags / version), `templates` (20 original built-ins seeded at startup and protected from edits/deletes), `contexts` (default project + switching), `history.context_id`, and settings deletion; existing databases migrate automatically on startup.
+- 核心库新增 `templates.ts`、`variables.ts`（`{{变量}}` 提取与填充，支持中文变量名）、`extended-prompts.ts`（多轮优化 / 评测 / 按评测改写 / 对比 / 抽变量 / 生成变量值 / 图像与视频提示词）。
+  Core library additions: `templates.ts`, `variables.ts` (`{{variable}}` extraction and filling, Unicode-aware) and `extended-prompts.ts` (multi-turn optimization, evaluation, rewrite-from-evaluation, comparison, variable extraction, variable value generation, image/video prompt builders).
+- 界面：无边框标题栏（Windows 用原生窗口控制按钮叠加，macOS 内嵌红绿灯），顶部居中分段导航；工作台改用分段模式切换 + iOS 风开关 + 主按钮 + 状态胶囊；历史列表改为紧凑条目 + 状态圆点；设置页改为分组卡片并新增 MCP 面板（开关 / 地址 / 端口 / 令牌 / 客户端配置 / 调用日志）。
+  UI: a borderless title bar (native window controls overlay on Windows, inset traffic lights on macOS) with centered segmented navigation; the workbench gets segmented mode switch, iOS-style switches, pill buttons and status chips; history becomes compact rows with status dots; settings becomes grouped cards with the new MCP panel (toggle / endpoint / port / token / client config / call log).
+- 打包：`electron-builder.yml` 增加 `zip` 目标，NSIS 产物改名 `PromptDock-Setup-${version}-win-${arch}.${ext}`；Release 工作流附上 `.exe` / `.zip` / `.blockmap`，正文用 `body_path`（不再 `generate_release_notes`），checkout 改为完整拉取历史。
+  Packaging: `electron-builder.yml` gains a `zip` target and the NSIS artifact is renamed to `PromptDock-Setup-${version}-win-${arch}.${ext}`; the Release workflow attaches `.exe` / `.zip` / `.blockmap`, builds the body via `body_path` (no more `generate_release_notes`) and checks out full history.
+- 新增 `scripts/release-notes.mjs`（`pnpm release:notes` 可本地预演）：从 CHANGELOG 抽三段，自动追加 `### Commits`（短哈希链接 + 作者）与 `**Full Changelog**` compare 链接，不生成贡献者段落。
+  New `scripts/release-notes.mjs` (dry-run locally with `pnpm release:notes`): pulls the three sections from CHANGELOG and appends `### Commits` (linked short hashes + authors) and the `**Full Changelog**` compare link — no contributors section.
+- 文档：README（中 / EN）按产品页风格重排，新增界面截图 `docs/screenshot-settings.png`、`docs/screenshot-mcp.png`、`docs/screenshot-mcp-audit.png`；新增 `site/` 双语官网与 `.github/workflows/pages.yml`。
+  Docs: README (中文 / EN) reworked in product-page style, new UI screenshots under `docs/`, and a new bilingual `site/` with `.github/workflows/pages.yml`.
+
+### Fixes
+
+- 模板变量识别支持中文等 Unicode 变量名（`{{文体}}`、`{{目标读者}}` 不再被当成普通文本）。
+  Template variable detection now supports Unicode names, so placeholders like `{{文体}}` are no longer treated as plain text.
+- 1280 宽窗口下工作台左右两栏恢复等宽、三个选项开关单行排布不再错位。
+  At a 1280px-wide window the two workbench panes stay equal-width and the three option switches fit on a single row.
+
 ## [0.2.0] - 2026-12-26
 
 **阶段：P1 核心闭环**（用豆包登录态，零 API Key 完成「优化 → 迭代 → 历史」）

@@ -82,7 +82,7 @@ export class DoubaoWebDriver {
         spellcheck: false
       }
     })
-    view.setBackgroundColor('#0f1115')
+    view.setBackgroundColor('#ffffff')
     // 注意：绝不能设成 0×0——那会让页面布局高度为 0，DOM 元素“不可见”，隐藏态驱动就找不到输入框了。
     // 这里给一个正常桌面尺寸，再用 setVisible(false) 隐藏（不遮挡工作台）。
     view.setBounds({ x: 0, y: 0, width: 1000, height: 700 })

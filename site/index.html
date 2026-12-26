@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="PromptDock 是一个本地桌面 Prompt 工作台：用豆包登录态做模型优化提示词（免 API Key），同时通过本地 MCP 服务把 30 个工具交给豆包或任意 MCP 客户端。"
+    />
+    <title>PromptDock 提示坞 — 与豆包双向互通的 Prompt 工作台</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230071e3'/%3E%3Cpath d='M8 10l6 6-6 6M16 22h8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!-- 导航 -->
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="nav-brand" href="#top">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 7l4.5 5L5 17" />
+              <path d="M12.5 17H19" />
+            </svg>
+          </span>
+          PromptDock
+        </a>
+        <nav class="nav-links">
+          <a href="#features" data-i18n="nav.features">功能</a>
+          <a href="#mcp" data-i18n="nav.mcp">MCP</a>
+          <a href="#gallery" data-i18n="nav.gallery">界面</a>
+          <a href="#download" data-i18n="nav.download">下载</a>
+          <a href="https://github.com/ANIMfefvv/prompt-dock" data-i18n="nav.github">GitHub</a>
+          <button id="langBtn" class="lang-btn" type="button" aria-label="Switch language">EN</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="wrap">
+          <p class="eyebrow" data-i18n="hero.eyebrow">v0.3.0 · P2 双向 MCP</p>
+          <h1 data-i18n="hero.title" data-i18n-html>把豆包登录态，<br />变成你的 Prompt 工作台。</h1>
+          <p class="sub" data-i18n="hero.sub">
+            PromptDock 是一个本地桌面应用：用豆包网页登录态做模型优化提示词，同时把 30 个工具通过本地 MCP 交给豆包或任意 MCP 客户端。免 API Key，数据只在本机。
+          </p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://github.com/ANIMfefvv/prompt-dock/releases/latest" data-i18n="hero.cta1">下载 v0.3.0</a>
+            <a class="btn btn-ghost" href="#mcp" data-i18n="hero.cta2">了解 MCP 接入 ›</a>
+          </div>
+          <p class="fine" data-i18n="hero.fine">Windows 10/11 x64 · 安装向导 + 免安装 zip · AGPL-3.0-only</p>
+        </div>
+      </section>
+      <section class="hero-shot-block">
+        <div class="wrap">
+          <figure class="shot" style="margin-top: 0">
+            <img src="./assets/workbench.png" alt="PromptDock v0.3.0 工作台界面截图" data-i18n="hero.alt" data-i18n-attr="alt" width="2080" height="1240" />
+          </figure>
+          <p class="caption" data-i18n="hero.cap">
+            工作台：左侧历史记录，中间输入提示词，右侧是豆包优化后的结果（浅色为主，跟随系统切换深色）
+          </p>
+        </div>
+      </section>
+
+      <!-- 两个方向 -->
+      <section class="block" id="features">
+        <div class="wrap">
+          <p class="kicker" data-i18n="bidir.kicker">双向互通</p>
+          <h2 data-i18n="bidir.title">一个应用，两个方向。</h2>
+          <div class="duo">
+            <article class="duo-card">
+              <span class="tag" data-i18n="b1.tag">豆包 → 你的模型</span>
+              <h3 data-i18n="b1.title">用豆包的登录态，当模型后端。</h3>
+              <p data-i18n="b1.desc">
+                点一下右上角状态胶囊，底部内嵌豆包网页，登录一次长期复用；游客态也能对话。选好「用户提示词 / 系统提示词」再点「开始优化」（Ctrl / ⌘ + Enter），结果流式回填；不满意就写一句修改意见继续迭代，历史按版本链保存。
+              </p>
+            </article>
+            <article class="duo-card">
+              <span class="tag" data-i18n="b2.tag">你 → 豆包的工具</span>
+              <h3 data-i18n="b2.title">把你提示词库，变成豆包能调用的工具。</h3>
+              <p data-i18n="b2.desc">
+                内置本地 MCP 服务（Streamable HTTP，127.0.0.1 + Bearer 令牌）。豆包、Cursor、Claude Code 等任意 MCP 客户端都能调用优化、评测、模板、收藏、历史、上下文与导出工具；每次调用都写入日志。
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- v0.3.0 新变化 -->
+      <section class="block alt">
+        <div class="wrap">
+          <p class="kicker" data-i18n="new.kicker">v0.3.0 新变化</p>
+          <h2 data-i18n="new.title">为 v0.3.0 重做的每一处。</h2>
+          <div class="tiles">
+            <article class="tile">
+              <div class="ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 8h15M15 4l4 4-4 4" />
+                  <path d="M20 16H5M9 12l-4 4 4 4" />
+                </svg>
+              </div>
+              <h3 data-i18n="t1.title">双向 MCP 落地</h3>
+              <p data-i18n="t1.desc">http://127.0.0.1:18765/mcp · 30 个工具 + 2 个资源 + 20 个内置 Prompt；只监听本机，每次请求校验 Host 与 Bearer 令牌。</p>
+            </article>
+            <article class="tile">
+              <div class="ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="3" />
+                  <path d="M3 9h18M7 6.6h.01M9.6 6.6h.01M12.2 6.6h.01" />
+                </svg>
+              </div>
+              <h3 data-i18n="t2.title">Apple 风界面</h3>
+              <p data-i18n="t2.desc">无边框标题栏、分段控件、iOS 风开关、分组卡片；浅色为主，跟随系统自动切深色；重做工作台、历史、设置，新增 MCP 面板。</p>
+            </article>
+            <article class="tile">
+              <div class="ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" />
+                  <path d="M9 12l2.2 2.2L15.2 10" />
+                </svg>
+              </div>
+              <h3 data-i18n="t3.title">审计与回滚</h3>
+              <p data-i18n="t3.desc">每次 MCP 调用都记入调用日志；收藏 / 模板 / 上下文 / 设置的写操作带快照，在日志里一键回滚。</p>
+            </article>
+            <article class="tile">
+              <div class="ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="4" width="16" height="16" rx="3" />
+                  <path d="M9 9l-2 3 2 3M15 9l2 3-2 3M13.2 8l-2.4 8" />
+                </svg>
+              </div>
+              <h3 data-i18n="t4.title">模板与变量</h3>
+              <p data-i18n="t4.desc">20 个原创内置模板（内置不可改删），支持 {{变量}} 占位与中文变量名；还能让豆包帮你提取变量、生成一组协调的变量值。</p>
+            </article>
+            <article class="tile">
+              <div class="ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 8l8-4 8 4v8l-8 4-8-4V8z" />
+                  <path d="M4 8l8 4 8-4M12 12v8" />
+                </svg>
+              </div>
+              <h3 data-i18n="t5.title">两种下载形态</h3>
+              <p data-i18n="t5.desc">PromptDock-Setup-0.3.0-win-x64.exe 安装向导，或 PromptDock-0.3.0-win-x64.zip 免安装绿色版，解压即用。</p>
+            </article>
+            <article class="tile">
+              <div class="ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3h9l4 4v14H6z" />
+                  <path d="M9 12h7M9 16h7M9 8h3" />
+                </svg>
+              </div>
+              <h3 data-i18n="t6.title">发布说明自动化</h3>
+              <p data-i18n="t6.desc">Release 正文从 CHANGELOG 自动生成：双语 Highlights / Changes / Fixes + Commits 列表 + Full Changelog 对比链接，标题统一 PromptDock: vX.Y.Z。</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- MCP 接入 -->
+      <section class="block" id="mcp">
+        <div class="wrap">
+          <p class="kicker" data-i18n="mcp.kicker">MCP 接入</p>
+          <h2 data-i18n="mcp.title">三步，把你的提示词库接进豆包。</h2>
+          <div class="mcp-grid">
+            <ol class="steps">
+              <li>
+                <span class="num">1</span>
+                <div class="txt">
+                  <span data-i18n="mcp.s1">打开「设置 → MCP 服务」，确认状态为「运行中 · 127.0.0.1:18765」。</span>
+                  <small data-i18n="mcp.s1s">可在同一面板里开关服务、改端口、重新生成令牌。</small>
+                </div>
+              </li>
+              <li>
+                <span class="num">2</span>
+                <div class="txt">
+                  <span data-i18n="mcp.s2">点「复制配置（含令牌）」，把 JSON 贴进 MCP 客户端的配置文件。</span>
+                  <small data-i18n="mcp.s2s">也可以按客户端说明手填 URL 与 Authorization 头。</small>
+                </div>
+              </li>
+              <li>
+                <span class="num">3</span>
+                <div class="txt">
+                  <span data-i18n="mcp.s3">直接调用工具：optimize_prompt、evaluate_prompt、compare_prompt、list_templates、search_favorites、list_history……</span>
+                  <small data-i18n="mcp.s3s">模板与收藏同时作为 MCP Resources 暴露，内置模板同时注册为 MCP Prompts。</small>
+                </div>
+              </li>
+            </ol>
+            <div>
+              <div class="code-card">
+                <div class="bar">
+                  <span>mcp.json</span>
+                  <button id="copyCfg" class="copy-btn" type="button" data-i18n="mcp.copy">复制</button>
+                </div>
+                <pre id="cfgCode"><span class="k">"mcpServers"</span>: {
+  <span class="k">"promptdock"</span>: {
+    <span class="k">"type"</span>: <span class="s">"http"</span>,
+    <span class="k">"url"</span>: <span class="s">"http://127.0.0.1:18765/mcp"</span>,
+    <span class="k">"headers"</span>: {
+      <span class="k">"Authorization"</span>: <span class="s">"Bearer &lt;访问令牌&gt;"</span>
+    }
+  }
+}</pre>
+              </div>
+              <p class="mcp-note" data-i18n="mcp.note">
+                服务只监听 127.0.0.1，校验 Host 头与 Authorization: Bearer &lt;64 位随机令牌&gt;（恒定时间比较）；令牌可随时重新生成；端口范围 1024–65535。
+              </p>
+            </div>
+          </div>
+
+          <!-- 工具清单 -->
+          <div style="margin-top: 70px">
+            <p class="kicker" data-i18n="tools.kicker">工具清单</p>
+            <h2 data-i18n="tools.title">30 个工具，7 个分组。</h2>
+            <div class="tools">
+              <div class="tool-row">
+                <div class="g"><span data-i18n="tools.optimize">优化</span> <span>· 8</span></div>
+                <div class="names">optimize_prompt · optimize_message · iterate_prompt · evaluate_prompt · rewrite_from_evaluation · compare_prompt · extract_variables · generate_variable_values</div>
+              </div>
+              <div class="tool-row">
+                <div class="g"><span data-i18n="tools.templates">模板</span> <span>· 4</span></div>
+                <div class="names">list_templates · get_template · save_template · delete_template</div>
+              </div>
+              <div class="tool-row">
+                <div class="g"><span data-i18n="tools.favorites">收藏</span> <span>· 5</span></div>
+                <div class="names">search_favorites · get_favorite · add_favorite · update_favorite · delete_favorite</div>
+              </div>
+              <div class="tool-row">
+                <div class="g"><span data-i18n="tools.history">历史</span> <span>· 2</span></div>
+                <div class="names">list_history · get_history</div>
+              </div>
+              <div class="tool-row">
+                <div class="g"><span data-i18n="tools.contexts">上下文</span> <span>· 3</span></div>
+                <div class="names">list_contexts · create_context · switch_context</div>
+              </div>
+              <div class="tool-row">
+                <div class="g"><span data-i18n="tools.media">图像 / 视频</span> <span>· 4</span></div>
+                <div class="names">optimize_image_prompt · optimize_video_prompt · generate_image · generate_video <em>（<span data-i18n="tools.mediaNote">后两个为 v0.5.0 占位</span>）</em></div>
+              </div>
+              <div class="tool-row">
+                <div class="g"><span data-i18n="tools.system">系统</span> <span>· 4</span></div>
+                <div class="names">get_status · list_models · set_setting · export_data</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 界面 -->
+      <section class="block alt" id="gallery">
+        <div class="wrap">
+          <p class="kicker" data-i18n="gallery.kicker">界面</p>
+          <h2 data-i18n="gallery.title">实拍界面。</h2>
+          <div class="gallery">
+            <figure>
+              <div class="shot"><img src="./assets/settings.png" alt="PromptDock 设置页" width="2080" height="1240" loading="lazy" /></div>
+              <figcaption data-i18n="g1.cap">设置：模型后端 / 豆包网页驱动（含驱动自检）/ MCP 服务</figcaption>
+            </figure>
+            <figure>
+              <div class="shot"><img src="./assets/mcp.png" alt="PromptDock MCP 服务面板" width="2080" height="1240" loading="lazy" /></div>
+              <figcaption data-i18n="g2.cap">MCP 服务：开关、接入地址、端口、访问令牌、可一键复制的客户端配置</figcaption>
+            </figure>
+            <figure class="wide">
+              <div class="shot"><img src="./assets/mcp-audit.png" alt="PromptDock MCP 调用日志" width="2080" height="1240" loading="lazy" /></div>
+              <figcaption data-i18n="g3.cap">调用日志：每次 MCP 调用都记录，写操作可一键回滚</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- 下载 -->
+      <section class="block" id="download">
+        <div class="wrap">
+          <p class="kicker" data-i18n="dl.kicker">下载</p>
+          <h2 data-i18n="dl.title">两种方式，装上就用。</h2>
+          <div class="dl">
+            <article class="dl-card">
+              <span class="badge" data-i18n="dl.setup.badge">推荐</span>
+              <h3 data-i18n="dl.setup.title">安装向导</h3>
+              <div class="file">PromptDock-Setup-0.3.0-win-x64.exe</div>
+              <p data-i18n="dl.setup.desc">双击安装：可选安装目录，自动创建桌面与开始菜单快捷方式，可在系统「应用和功能」里卸载。</p>
+              <a class="btn btn-primary" href="https://github.com/ANIMfefvv/prompt-dock/releases/latest/download/PromptDock-Setup-0.3.0-win-x64.exe" data-i18n="dl.setup.btn">下载安装包（.exe）</a>
+            </article>
+            <article class="dl-card">
+              <span class="badge" data-i18n="dl.zip.badge">免安装</span>
+              <h3 data-i18n="dl.zip.title">绿色便携版</h3>
+              <div class="file">PromptDock-0.3.0-win-x64.zip</div>
+              <p data-i18n="dl.zip.desc">解压到任意目录，双击 PromptDock.exe 即可运行；数据同样保存在 %APPDATA%\promptdock。</p>
+              <a class="btn btn-primary" href="https://github.com/ANIMfefvv/prompt-dock/releases/latest/download/PromptDock-0.3.0-win-x64.zip" data-i18n="dl.zip.btn">下载 zip</a>
+            </article>
+          </div>
+          <p class="dl-note" data-i18n="dl.note">
+            所有版本都在 GitHub Releases。安装包未签名，首次运行若遇 SmartScreen 提示，请点「更多信息 → 仍要运行」。仅支持 Windows 10/11 x64。
+          </p>
+        </div>
+      </section>
+
+      <!-- 路线图 -->
+      <section class="block alt">
+        <div class="wrap">
+          <p class="kicker" data-i18n="road.kicker">路线图</p>
+          <h2 data-i18n="road.title">一阶段，一版本。</h2>
+          <div class="road">
+            <div class="road-row head">
+              <span data-i18n="road.h1">版本</span>
+              <span data-i18n="road.h2">阶段</span>
+              <span data-i18n="road.h3">内容</span>
+            </div>
+            <div class="road-row now">
+              <span class="v">v0.3.0</span>
+              <span class="s">P2 双向 MCP</span>
+              <span class="c" data-i18n="road.r1c">本地 MCP 服务（30 工具）+ Apple 风界面 + 双产物 + 官网 + 发布说明自动化（当前）</span>
+            </div>
+            <div class="road-row">
+              <span class="v">v0.4.0</span>
+              <span class="s" data-i18n="road.r2">P3 全套工作台</span>
+              <span class="c" data-i18n="road.r2c">模板 / 收藏 / 上下文 / 多轮优化 / 变量 / 评测界面</span>
+            </div>
+            <div class="road-row">
+              <span class="v">v0.5.0</span>
+              <span class="s" data-i18n="road.r3">P4 多能力</span>
+              <span class="c" data-i18n="road.r3c">图像 / 视频（generate_image、generate_video 落地）+ 可插拔 Provider（豆包网页 / 方舟 / OpenAI 兼容 / Ollama）</span>
+            </div>
+            <div class="road-row">
+              <span class="v">v1.0.0</span>
+              <span class="s" data-i18n="road.r4">P5 迁移与发布</span>
+              <span class="c" data-i18n="road.r4c">一键导入 PromptOptimizer 数据 + i18n + 公开发布</span>
+            </div>
+            <div class="road-row">
+              <span class="v">v1.1.0</span>
+              <span class="s" data-i18n="road.r5">P6 双端</span>
+              <span class="c" data-i18n="road.r5c">豆包桌面客户端 UI 自动化（自愈 + 校准）+ macOS</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <div class="foot-links">
+          <a href="https://github.com/ANIMfefvv/prompt-dock/blob/main/LICENSE" data-i18n="foot.license">AGPL-3.0-only 许可证</a>
+          <a href="https://github.com/ANIMfefvv/prompt-dock/releases" data-i18n="foot.releases">Releases</a>
+          <a href="https://github.com/ANIMfefvv/prompt-dock">GitHub</a>
+          <a href="https://github.com/ANIMfefvv/prompt-dock/blob/main/README.md" data-i18n="foot.readme">README</a>
+        </div>
+        <p data-i18n="foot.disc">
+          PromptDock 是个人开源项目，与字节跳动 / 豆包官方无关。豆包登录态自动化依赖你本人的登录会话，仅供个人学习与自用，请遵守豆包用户协议。
+        </p>
+      </div>
+    </footer>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

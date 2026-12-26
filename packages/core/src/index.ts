@@ -1,7 +1,10 @@
 export * from './types'
 export * from './prompts'
+export * from './templates'
+export * from './variables'
+export * from './extended-prompts'
 
-export const CORE_VERSION = '0.2.0'
+export const CORE_VERSION = '0.3.0'
 
 /** 版本 → 阶段路线（渲染层与外层 README 共用同一份事实） */
 export interface PhaseInfo {

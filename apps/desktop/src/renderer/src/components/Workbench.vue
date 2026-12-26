@@ -11,15 +11,22 @@ const emit = defineEmits<{
   (e: 'settings-changed', key: string, value: unknown): void
 }>()
 
-const MODES: { id: OptimizeModeId; label: string; hint: string }[] = [
-  { id: 'basic-user', label: '优化用户提示词', hint: '把你要发给 AI 的话，改写得更清晰具体' },
-  { id: 'basic-system', label: '优化系统提示词', hint: '把角色设定改写成完整可执行的 system prompt' }
+const MODES: { id: OptimizeModeId; seg: string; label: string; hint: string }[] = [
+  { id: 'basic-user', seg: '用户提示词', label: '优化用户提示词', hint: '把你要发给 AI 的话，改写得更清晰具体' },
+  { id: 'basic-system', seg: '系统提示词', label: '优化系统提示词', hint: '把角色设定改写成完整可执行的 system prompt' }
 ]
 
 const STATUS_TEXT: Record<string, string> = {
   'new-chat': '正在新建对话…',
   sending: '正在发送给豆包…',
   generating: '豆包正在生成回复…'
+}
+
+const STATUS_CHIP: Record<HistoryStatus, { cls: string; text: string }> = {
+  done: { cls: 'ok', text: '已完成' },
+  running: { cls: 'warn', text: '进行中' },
+  error: { cls: 'bad', text: '失败' },
+  cancelled: { cls: '', text: '已取消' }
 }
 
 const mode = ref<OptimizeModeId>(props.settings['optimize.defaultMode'] === 'basic-system' ? 'basic-system' : 'basic-user')
@@ -40,6 +47,7 @@ let starting = false
 let offEvent: (() => void) | null = null
 
 const modeLabel = (id: string): string => MODES.find((m) => m.id === id)?.label ?? id
+const modeHint = computed(() => MODES.find((m) => m.id === mode.value)?.hint ?? '')
 const isRunning = computed(() => runningJob.value !== null)
 const canIterate = computed(
   () => !!current.value && current.value.status === 'done' && current.value.output.trim().length > 0 && !isRunning.value
@@ -209,12 +217,14 @@ watch(
 
 onMounted(() => {
   offEvent = window.promptdock.optimize.onEvent(handleEvent)
-  if (props.activeId) void window.promptdock.history.get(props.activeId).then((row) => {
-    if (row) {
-      current.value = row
-      input.value = row.input
-    }
-  })
+  if (props.activeId) {
+    void window.promptdock.history.get(props.activeId).then((row) => {
+      if (row) {
+        current.value = row
+        input.value = row.input
+      }
+    })
+  }
 })
 
 onUnmounted(() => {
@@ -227,78 +237,102 @@ const fmtTime = (t: number): string => new Date(t).toLocaleTimeString('zh-CN', {
 <template>
   <div class="wb">
     <!-- 左：输入与选项 -->
-    <section class="pane editor">
-      <div class="pane-title">输入提示词</div>
-      <div class="mode-row">
+    <section class="card pane editor">
+      <div class="pane-head">
+        <h2 class="pane-title">输入提示词</h2>
+      </div>
+
+      <div class="seg mode-seg">
         <button
           v-for="m in MODES"
           :key="m.id"
-          class="mode-btn"
-          :class="{ active: mode === m.id }"
+          :class="{ on: mode === m.id }"
           :title="m.hint"
           :disabled="isRunning"
           @click="mode = m.id; onModeChange()"
         >
-          {{ m.label }}
+          {{ m.seg }}
         </button>
       </div>
+      <div class="mode-hint">{{ modeHint }}</div>
 
       <textarea
         v-model="input"
         class="input-area"
         placeholder="把你原来的提示词贴在这里…&#10;例如：帮我写一个关于春天的小学作文"
         spellcheck="false"
+        @keydown.ctrl.enter.prevent="startOptimize"
+        @keydown.meta.enter.prevent="startOptimize"
       />
 
       <div class="options">
-        <label class="opt"><input v-model="newChat" type="checkbox" @change="onToggle('newChat')" /> 每次新建对话</label>
-        <label class="opt"><input v-model="deepThink" type="checkbox" @change="onToggle('deepThink')" /> 深度思考</label>
-        <label class="opt"><input v-model="webSearch" type="checkbox" @change="onToggle('webSearch')" /> 联网搜索</label>
+        <label class="opt">
+          <span>每次新建对话</span>
+          <span class="switch">
+            <input v-model="newChat" type="checkbox" @change="onToggle('newChat')" />
+            <span class="track" />
+          </span>
+        </label>
+        <label class="opt">
+          <span>深度思考</span>
+          <span class="switch">
+            <input v-model="deepThink" type="checkbox" @change="onToggle('deepThink')" />
+            <span class="track" />
+          </span>
+        </label>
+        <label class="opt">
+          <span>联网搜索</span>
+          <span class="switch">
+            <input v-model="webSearch" type="checkbox" @change="onToggle('webSearch')" />
+            <span class="track" />
+          </span>
+        </label>
       </div>
-      <div class="hint-line">
-        深度思考 / 联网搜索会尝试切换豆包页面上的对应开关；若页面没找到开关，则按豆包当前默认状态执行。
-      </div>
+      <div class="hint-line">深度思考 / 联网搜索会尝试切换豆包页面上的对应开关；若页面没找到开关，则按豆包当前默认状态执行。</div>
 
       <div class="actions">
-        <button v-if="!isRunning" class="primary" :disabled="!input.trim()" @click="startOptimize">
-          开始优化
-        </button>
-        <button v-else class="danger" @click="cancel">取消生成</button>
-        <span v-if="isRunning" class="phase">{{ phaseText || '运行中…' }}</span>
+        <button v-if="!isRunning" class="btn btn-primary" :disabled="!input.trim()" @click="startOptimize">开始优化</button>
+        <button v-else class="btn btn-danger" @click="cancel">取消生成</button>
+        <span v-if="isRunning" class="phase"><span class="spinner" />{{ phaseText || '运行中…' }}</span>
+        <span v-else class="shortcut">Ctrl / ⌘ + Enter</span>
       </div>
       <div v-if="errorText && !current" class="error-box">{{ errorText }}</div>
     </section>
 
     <!-- 右：结果 -->
-    <section class="pane result">
-      <div class="result-head">
-        <div class="pane-title">优化结果</div>
-        <button v-if="current?.output" class="ghost" @click="copyResult">{{ copied || '复制结果' }}</button>
+    <section class="card pane result">
+      <div class="pane-head">
+        <h2 class="pane-title">优化结果</h2>
+        <button v-if="current?.output" class="btn btn-secondary btn-sm" @click="copyResult">{{ copied || '复制结果' }}</button>
       </div>
 
       <div v-if="!current" class="empty">
+        <div class="empty-glyph" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor">
+            <path d="M10.5 3.5l1.55 4.45L16.5 9.5l-4.45 1.55L10.5 15.5 8.95 11.05 4.5 9.5l4.45-1.55L10.5 3.5z" />
+            <path d="M18 13.5l.85 2.15L21 16.5l-2.15.85L18 19.5l-.85-2.15L15 16.5l2.15-.85L18 13.5z" />
+          </svg>
+        </div>
         <div class="empty-big">还没有结果</div>
-        <div>在左边贴一段提示词，点「开始优化」。首次使用请先在右上角打开「豆包连接」并登录一次。</div>
+        <div class="empty-sub">在左侧贴一段提示词，点「开始优化」。<br />首次使用请先点右上角「豆包未连接」并登录一次。</div>
       </div>
 
       <template v-else>
         <div class="meta">
-          <span class="chip">{{ current.kind === 'iterate' ? '迭代' : '优化' }} · {{ modeLabel(current.mode) }}</span>
-          <span class="chip" :class="'st-' + current.status">{{ current.status }}</span>
+          <span class="chip accent">{{ current.kind === 'iterate' ? '迭代' : '优化' }} · {{ modeLabel(current.mode) }}</span>
+          <span class="chip" :class="STATUS_CHIP[current.status]?.cls ?? ''">{{ STATUS_CHIP[current.status]?.text ?? current.status }}</span>
           <span class="meta-dim">{{ fmtTime(current.createdAt) }}</span>
           <span v-if="current.durationMs" class="meta-dim">{{ (current.durationMs / 1000).toFixed(1) }}s</span>
         </div>
-        <div v-if="current.kind === 'iterate' && current.feedback" class="feedback-echo">
-          修改意见：{{ current.feedback }}
-        </div>
+        <div v-if="current.kind === 'iterate' && current.feedback" class="feedback-echo">修改意见：{{ current.feedback }}</div>
         <div v-if="current.status === 'error' && current.error" class="error-box">{{ current.error }}</div>
         <div v-else-if="current.status === 'cancelled'" class="warn-box">已取消（下面是取消前已生成的内容）</div>
 
-        <pre class="output" :class="{ streaming: isRunning }">{{ current.output || (isRunning ? phaseText || '等待豆包回复…' : '（空）') }}</pre>
+        <pre class="output selectable" :class="{ streaming: isRunning }">{{ current.output || (isRunning ? phaseText || '等待豆包回复…' : '（空）') }}</pre>
 
         <!-- 迭代 -->
         <div class="iterate">
-          <div class="pane-title small">继续迭代</div>
+          <div class="iterate-label">继续迭代</div>
           <div class="iterate-row">
             <input
               v-model="feedback"
@@ -307,7 +341,7 @@ const fmtTime = (t: number): string => new Date(t).toLocaleTimeString('zh-CN', {
               :disabled="isRunning || !current.output"
               @keydown.enter="canIterate && startIterate()"
             />
-            <button class="primary" :disabled="!canIterate || !feedback.trim()" @click="startIterate">迭代一版</button>
+            <button class="btn btn-primary" :disabled="!canIterate || !feedback.trim()" @click="startIterate">迭代一版</button>
           </div>
           <div v-if="errorText && current" class="error-box">{{ errorText }}</div>
         </div>
@@ -319,58 +353,47 @@ const fmtTime = (t: number): string => new Date(t).toLocaleTimeString('zh-CN', {
 <style scoped>
 .wb {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   height: 100%;
   min-height: 0;
 }
 
 .pane {
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px 18px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
 }
 
-.pane-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-dim);
-  letter-spacing: 0.4px;
-  margin-bottom: 10px;
-}
-.pane-title.small {
-  margin-bottom: 6px;
-  font-size: 12px;
-}
-
-.mode-row {
+.pane-head {
   display: flex;
-  gap: 8px;
-  margin-bottom: 10px;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 28px;
+  margin-bottom: 12px;
+}
+.pane-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
 }
 
-.mode-btn {
+/* ---------- 左：输入 ---------- */
+.mode-seg {
+  display: flex;
+  margin-bottom: 6px;
+}
+.mode-seg > button {
   flex: 1;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-elev-2);
-  color: var(--text-dim);
-  cursor: pointer;
-  font-size: 13px;
+  padding: 6px 10px;
 }
-.mode-btn.active {
-  color: var(--text);
-  border-color: rgba(91, 140, 255, 0.7);
-  background: rgba(91, 140, 255, 0.14);
-}
-.mode-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.mode-hint {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  margin-bottom: 10px;
+  min-height: 18px;
 }
 
 .input-area {
@@ -378,141 +401,125 @@ const fmtTime = (t: number): string => new Date(t).toLocaleTimeString('zh-CN', {
   min-height: 140px;
   resize: none;
   border-radius: 12px;
-  border: 1px solid var(--border);
-  background: #0d1016;
+  border: 1.5px solid transparent;
+  background: var(--bg-field);
   color: var(--text);
   padding: 12px 14px;
   font: inherit;
-  line-height: 1.6;
+  font-size: 13.5px;
+  line-height: 1.65;
   outline: none;
   user-select: text;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.input-area::placeholder {
+  color: var(--text-tertiary);
+}
+.input-area:hover {
+  background: var(--bg-field-hover);
 }
 .input-area:focus {
-  border-color: rgba(91, 140, 255, 0.6);
+  background: var(--bg-elev);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3.5px var(--accent-ring);
 }
 
 .options {
   display: flex;
-  gap: 16px;
-  margin-top: 10px;
+  gap: 8px 14px;
+  margin-top: 14px;
   flex-wrap: wrap;
 }
 .opt {
   display: flex;
   align-items: center;
-  gap: 6px;
-  color: var(--text-dim);
+  gap: 7px;
+  color: var(--text);
+  font-size: 12.5px;
   cursor: pointer;
-  font-size: 13px;
 }
 .hint-line {
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 11.5px;
-  color: var(--text-dim);
-  opacity: 0.8;
+  color: var(--text-tertiary);
+  line-height: 1.5;
 }
 
 .actions {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 12px;
+  margin-top: 14px;
+}
+.shortcut {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
 }
 .phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   color: var(--text-dim);
-  font-size: 13px;
-}
-
-button.primary,
-button.danger,
-button.ghost {
-  border-radius: 10px;
-  padding: 9px 16px;
-  font-size: 13.5px;
-  cursor: pointer;
-  border: 1px solid transparent;
-}
-button.primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #fff;
-  font-weight: 600;
-}
-button.primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-button.danger {
-  background: rgba(255, 92, 92, 0.14);
-  border-color: rgba(255, 92, 92, 0.5);
-  color: #ffb3b3;
-}
-button.ghost {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--text-dim);
-  padding: 5px 12px;
   font-size: 12.5px;
 }
-button.ghost:hover {
-  color: var(--text);
-  border-color: rgba(91, 140, 255, 0.5);
+.spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--bg-field-hover);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-.result-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
+/* ---------- 右：结果 ---------- */
 .empty {
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  color: var(--text-dim);
   text-align: center;
   gap: 8px;
-  padding: 0 30px;
+  padding: 0 30px 30px;
+}
+.empty-glyph {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  margin-bottom: 6px;
 }
 .empty-big {
-  font-size: 18px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--text);
-  font-weight: 600;
+}
+.empty-sub {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  line-height: 1.6;
 }
 
 .meta {
   display: flex;
   gap: 8px;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   flex-wrap: wrap;
 }
-.chip {
-  font-size: 12px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-elev-2);
-}
-.chip.st-done {
-  color: var(--ok);
-  border-color: rgba(61, 220, 151, 0.4);
-}
-.chip.st-running {
-  color: var(--warn);
-  border-color: rgba(240, 178, 74, 0.4);
-}
-.chip.st-error {
-  color: #ff9d9d;
-  border-color: rgba(255, 92, 92, 0.5);
-}
-.chip.st-cancelled {
-  color: var(--text-dim);
-}
 .meta-dim {
-  color: var(--text-dim);
+  color: var(--text-tertiary);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .feedback-echo {
@@ -526,63 +533,59 @@ button.ghost:hover {
   min-height: 120px;
   overflow: auto;
   margin: 0;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-radius: 12px;
-  border: 1px solid var(--border);
-  background: #0d1016;
+  background: var(--bg-field);
   white-space: pre-wrap;
   word-break: break-word;
   font-family: inherit;
   font-size: 13.5px;
-  line-height: 1.65;
-  user-select: text;
+  line-height: 1.7;
 }
 .output.streaming {
-  border-color: rgba(91, 140, 255, 0.5);
+  background: var(--accent-soft);
   color: var(--text);
 }
 
 .iterate {
-  margin-top: 12px;
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.iterate-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-tertiary);
 }
 .iterate-row {
   display: flex;
   gap: 8px;
+  align-items: center;
 }
 .iter-input {
   flex: 1;
+  height: 36px;
   border-radius: 10px;
-  border: 1px solid var(--border);
-  background: #0d1016;
+  border: 1.5px solid transparent;
+  background: var(--bg-field);
   color: var(--text);
-  padding: 9px 12px;
+  padding: 0 12px;
   font: inherit;
   font-size: 13px;
   outline: none;
   user-select: text;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.iter-input::placeholder {
+  color: var(--text-tertiary);
 }
 .iter-input:focus {
-  border-color: rgba(91, 140, 255, 0.6);
+  background: var(--bg-elev);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3.5px var(--accent-ring);
 }
-
-.error-box {
-  margin-top: 8px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: rgba(255, 92, 92, 0.1);
-  border: 1px solid rgba(255, 92, 92, 0.4);
-  color: #ffb3b3;
-  font-size: 12.5px;
-  white-space: pre-wrap;
-  user-select: text;
-}
-.warn-box {
-  margin-bottom: 8px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: rgba(240, 178, 74, 0.1);
-  border: 1px solid rgba(240, 178, 74, 0.35);
-  color: var(--warn);
-  font-size: 12.5px;
+.iter-input:disabled {
+  opacity: 0.55;
 }
 </style>

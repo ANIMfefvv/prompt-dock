@@ -1,7 +1,8 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { HistoryRow } from '../main/db'
+import type { AuditRow, HistoryRow } from '../main/db'
 import type { DoubaoStatus, SelfCheckItem } from '../main/doubao/driver'
 import type { JobEvent } from '../main/optimize-service'
+import type { McpStatus, RollbackResult } from '../main/mcp/server'
 
 export interface AppInfo {
   name: string
@@ -43,11 +44,22 @@ export interface IterateRequest {
   newChat?: boolean
 }
 
+export type { AuditRow, HistoryRow, McpStatus, RollbackResult }
+
 const invoke = <T>(channel: string, ...args: unknown[]): Promise<T> =>
   ipcRenderer.invoke(channel, ...args) as Promise<T>
 
 const api = {
   getAppInfo: (): Promise<AppInfo> => invoke('app:get-info'),
+
+  app: {
+    theme: (): Promise<'light' | 'dark'> => invoke('app:theme'),
+    onTheme: (cb: (theme: 'light' | 'dark') => void): (() => void) => {
+      const listener = (_e: IpcRendererEvent, theme: 'light' | 'dark'): void => cb(theme)
+      ipcRenderer.on('theme:changed', listener)
+      return () => ipcRenderer.removeListener('theme:changed', listener)
+    }
+  },
 
   doubao: {
     status: (): Promise<DoubaoStatus> => invoke('doubao:status'),
@@ -71,7 +83,8 @@ const api = {
   },
 
   history: {
-    list: (opts?: { limit?: number; offset?: number }): Promise<HistoryRow[]> => invoke('history:list', opts),
+    list: (opts?: { limit?: number; offset?: number; contextId?: string }): Promise<HistoryRow[]> =>
+      invoke('history:list', opts),
     get: (id: string): Promise<HistoryRow | null> => invoke('history:get', id),
     delete: (id: string): Promise<boolean> => invoke('history:delete', id)
   },
@@ -79,6 +92,17 @@ const api = {
   settings: {
     getAll: (): Promise<Record<string, unknown>> => invoke('settings:get'),
     set: (key: string, value: unknown): Promise<Record<string, unknown>> => invoke('settings:set', key, value)
+  },
+
+  mcp: {
+    status: (): Promise<McpStatus> => invoke('mcp:status'),
+    setEnabled: (enabled: boolean): Promise<McpStatus> => invoke('mcp:set-enabled', enabled),
+    setPort: (port: number): Promise<McpStatus> => invoke('mcp:set-port', port),
+    restart: (): Promise<McpStatus> => invoke('mcp:restart'),
+    regenerateToken: (): Promise<McpStatus> => invoke('mcp:regenerate-token'),
+    auditList: (opts?: { limit?: number; offset?: number }): Promise<AuditRow[]> => invoke('mcp:audit-list', opts),
+    auditClear: (): Promise<boolean> => invoke('mcp:audit-clear'),
+    rollback: (auditId: string): Promise<RollbackResult> => invoke('mcp:rollback', auditId)
   }
 }
 

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, type IpcMainInvokeEvent, type Rectangle } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent, type Rectangle } from 'electron'
 import { join } from 'node:path'
 import { OPTIMIZE_MODES, type OptimizeMode } from '@promptdock/core'
 import { AppDb } from './db'
@@ -6,6 +6,7 @@ import { dbPath, ensureDataDir, selectorsPath } from './paths'
 import { DoubaoWebDriver } from './doubao/driver'
 import { DoubaoWebProvider } from './providers/doubao-web'
 import { OptimizeService, type JobEvent } from './optimize-service'
+import { McpService } from './mcp/server'
 
 const APP_NAME = 'PromptDock'
 
@@ -17,17 +18,40 @@ let mainWindow: BrowserWindow | null = null
 let db: AppDb | null = null
 let driver: DoubaoWebDriver | null = null
 let service: OptimizeService | null = null
+let mcp: McpService | null = null
+
+const TITLEBAR_LIGHT = '#f5f5f7'
+const TITLEBAR_DARK = '#1c1c1e'
+
+function titleBarOverlayColors(): { color: string; symbolColor: string } {
+  const dark = nativeTheme.shouldUseDarkColors
+  return dark ? { color: TITLEBAR_DARK, symbolColor: '#f5f5f7' } : { color: TITLEBAR_LIGHT, symbolColor: '#1d1d1f' }
+}
+
+function applyTitleBarTheme(win: BrowserWindow): void {
+  if (process.platform !== 'win32') return
+  try {
+    win.setTitleBarOverlay({ ...titleBarOverlayColors(), height: 52 })
+  } catch {
+    /* 旧系统不支持时忽略 */
+  }
+}
 
 function createMainWindow(): BrowserWindow {
+  const isMac = process.platform === 'darwin'
   const win = new BrowserWindow({
-    width: 1320,
-    height: 860,
-    minWidth: 1040,
-    minHeight: 680,
+    width: 1360,
+    height: 880,
+    minWidth: 1060,
+    minHeight: 700,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#0f1115',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#f5f5f7',
     title: `${APP_NAME} 提示坞`,
+    // 无边框标题栏：Windows 上是右上角原生窗口控制按钮叠加（titleBarOverlay），macOS 是红绿灯内嵌
+    ...(isMac
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 18 } }
+      : { titleBarStyle: 'hidden' as const, titleBarOverlay: { ...titleBarOverlayColors(), height: 52 } }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -38,6 +62,11 @@ function createMainWindow(): BrowserWindow {
   })
 
   win.once('ready-to-show', () => win.show())
+
+  // 渲染层通过该事件拿到「当前是否深色」，用于窗口控制区配色
+  win.webContents.once('did-finish-load', () => {
+    win.webContents.send('theme:changed', nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
+  })
 
   // 安全基线：默认拒绝新窗口；仅 https 链接交给系统浏览器
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -103,12 +132,13 @@ function registerIpcHandlers(): void {
   const database = db as AppDb
   const drv = driver as DoubaoWebDriver
   const svc = service as OptimizeService
+  const mcpSvc = mcp as McpService
 
   handle('app:get-info', () => ({
     name: APP_NAME,
     version: app.getVersion(),
-    phase: 'P1',
-    phaseLabel: '核心闭环',
+    phase: 'P2',
+    phaseLabel: '双向 MCP',
     electron: process.versions.electron,
     chromium: process.versions.chrome,
     node: process.versions.node,
@@ -118,6 +148,8 @@ function registerIpcHandlers(): void {
     dbPath: dbPath(),
     selectorsPath: selectorsPath()
   }))
+
+  handle('app:theme', () => (nativeTheme.shouldUseDarkColors ? 'dark' : 'light'))
 
   // ----- 豆包网页驱动 -----
   handle('doubao:status', () => drv.status())
@@ -182,10 +214,11 @@ function registerIpcHandlers(): void {
 
   // ----- 历史 -----
   handle('history:list', (_e, opts) => {
-    const o = (opts ?? {}) as { limit?: unknown; offset?: unknown }
+    const o = (opts ?? {}) as { limit?: unknown; offset?: unknown; contextId?: unknown }
     const limit = typeof o.limit === 'number' ? Math.min(Math.max(1, Math.floor(o.limit)), 200) : 60
     const offset = typeof o.offset === 'number' ? Math.max(0, Math.floor(o.offset)) : 0
-    return database.listHistory(limit, offset)
+    const contextId = typeof o.contextId === 'string' && o.contextId ? o.contextId : undefined
+    return database.listHistory(limit, offset, contextId)
   })
   handle('history:get', (_e, id) => (typeof id === 'string' ? database.getHistory(id) : null))
   handle('history:delete', (_e, id) => (typeof id === 'string' ? database.deleteHistory(id) : false))
@@ -197,6 +230,27 @@ function registerIpcHandlers(): void {
     database.setSetting(key, value)
     return database.allSettings()
   })
+
+  // ----- MCP 服务（P2）-----
+  handle('mcp:status', () => mcpSvc.status())
+  handle('mcp:set-enabled', (_e, enabled) => mcpSvc.setEnabled(enabled === true))
+  handle('mcp:set-port', (_e, port) => mcpSvc.setPort(typeof port === 'number' ? port : Number(port)))
+  handle('mcp:restart', () => mcpSvc.restart())
+  handle('mcp:regenerate-token', () => {
+    mcpSvc.regenerateToken()
+    return mcpSvc.status()
+  })
+  handle('mcp:audit-list', (_e, opts) => {
+    const o = (opts ?? {}) as { limit?: unknown; offset?: unknown }
+    const limit = typeof o.limit === 'number' ? Math.min(Math.max(1, Math.floor(o.limit)), 200) : 60
+    const offset = typeof o.offset === 'number' ? Math.max(0, Math.floor(o.offset)) : 0
+    return mcpSvc.listAudit(limit, offset)
+  })
+  handle('mcp:audit-clear', () => {
+    mcpSvc.clearAudit()
+    return true
+  })
+  handle('mcp:rollback', (_e, id) => (typeof id === 'string' ? mcpSvc.rollback(id) : { ok: false, message: '缺少审计 id' }))
 }
 
 const gotTheLock = app.requestSingleInstanceLock()
@@ -223,11 +277,37 @@ if (!gotTheLock) {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('optimize:event', ev)
     })
 
+    mcp = new McpService(
+      db,
+      service,
+      provider,
+      { name: APP_NAME, version: app.getVersion(), dataDir: ensureDataDir() },
+      async () => {
+        const s = await driver!.status()
+        return { viewCreated: s.viewCreated, loaded: s.loaded, loggedIn: s.loggedIn, loginBy: s.loginBy, url: s.url }
+      }
+    )
+
     registerIpcHandlers()
     mainWindow = createMainWindow()
     mainWindow.on('closed', () => {
       mainWindow = null
     })
+
+    // 跟随系统深浅色：更新 Windows 标题栏按钮区配色并通知渲染层
+    nativeTheme.on('updated', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        applyTitleBarTheme(mainWindow)
+        mainWindow.webContents.send('theme:changed', nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
+      }
+    })
+
+    // 启动本地 MCP 服务（默认开启，监听 127.0.0.1；可在设置 → MCP 面板关闭或改端口）
+    if (mcp.isEnabled()) {
+      void mcp.start().then((s) => {
+        if (s.error) console.warn(`[mcp] ${s.error}`)
+      })
+    }
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
@@ -237,6 +317,7 @@ if (!gotTheLock) {
   })
 
   app.on('before-quit', () => {
+    void mcp?.stop()
     driver?.dispose()
     db?.close()
   })

@@ -1,6 +1,6 @@
 {
   "name": "@promptdock/desktop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "PromptDock desktop shell (Electron + Vue 3)",
   "license": "AGPL-3.0-only",
@@ -23,6 +23,8 @@
     "vite": "^8.4.6",
     "vue": "^3.5.48",
     "vue-tsc": "^3.4.5",
-    "@promptdock/core": "workspace:*"
+    "@promptdock/core": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
   }
 }

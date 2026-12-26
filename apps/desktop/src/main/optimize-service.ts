@@ -17,6 +17,13 @@ export interface JobEvent {
   message?: string
 }
 
+export interface JobOutcome {
+  status: 'done' | 'error' | 'cancelled'
+  text: string
+  error?: string
+  history?: HistoryRow
+}
+
 export interface OptimizeRequest {
   text: string
   mode: OptimizeMode
@@ -35,9 +42,17 @@ export interface IterateRequest {
   newChat?: boolean
 }
 
+export interface StartedJob {
+  jobId: string
+  historyId: string
+  /** 任务结束（done / error / cancelled）时 resolve；不会 reject */
+  done: Promise<JobOutcome>
+}
+
 interface ActiveJob {
   controller: AbortController
   historyId: string
+  resolve: (o: JobOutcome) => void
 }
 
 /** 优化 / 迭代任务：调 provider 流式生成 → 落历史 → 事件推给渲染层 */
@@ -54,7 +69,35 @@ export class OptimizeService {
     return [...this.jobs.keys()]
   }
 
+  /** 面向 UI 的发起接口（不等待结果） */
   startOptimize(req: OptimizeRequest): { jobId: string; historyId: string } {
+    const { jobId, historyId } = this.start('optimize', {
+      mode: req.mode,
+      input: req.text.trim(),
+      feedback: null,
+      parentId: null,
+      deepThink: req.deepThink,
+      webSearch: req.webSearch,
+      newChat: req.newChat
+    })
+    return { jobId, historyId }
+  }
+
+  startIterate(req: IterateRequest): { jobId: string; historyId: string } {
+    const { jobId, historyId } = this.start('iterate', {
+      mode: req.mode,
+      input: req.previous,
+      feedback: req.feedback.trim(),
+      parentId: req.parentId ?? null,
+      deepThink: req.deepThink,
+      webSearch: req.webSearch,
+      newChat: req.newChat
+    })
+    return { jobId, historyId }
+  }
+
+  /** 面向 MCP 工具：发起并等待结束，返回最终结果 */
+  runOptimizeAwait(req: OptimizeRequest): StartedJob {
     return this.start('optimize', {
       mode: req.mode,
       input: req.text.trim(),
@@ -66,7 +109,7 @@ export class OptimizeService {
     })
   }
 
-  startIterate(req: IterateRequest): { jobId: string; historyId: string } {
+  runIterateAwait(req: IterateRequest): StartedJob {
     return this.start('iterate', {
       mode: req.mode,
       input: req.previous,
@@ -89,7 +132,7 @@ export class OptimizeService {
       webSearch?: boolean
       newChat?: boolean
     }
-  ): { jobId: string; historyId: string } {
+  ): StartedJob {
     const jobId = randomUUID()
     const row = this.db.createHistory({
       kind,
@@ -100,10 +143,14 @@ export class OptimizeService {
       provider: this.provider.id
     })
     const controller = new AbortController()
-    this.jobs.set(jobId, { controller, historyId: row.id })
+    let resolveDone: (o: JobOutcome) => void = () => {}
+    const done = new Promise<JobOutcome>((resolve) => {
+      resolveDone = resolve
+    })
+    this.jobs.set(jobId, { controller, historyId: row.id, resolve: resolveDone })
     this.emit({ jobId, type: 'created', history: row })
     void this.run(jobId, row, a, controller)
-    return { jobId, historyId: row.id }
+    return { jobId, historyId: row.id, done }
   }
 
   private async run(
@@ -156,7 +203,7 @@ export class OptimizeService {
             durationMs: Date.now() - startedAt,
             model: 'doubao-web'
           })
-          this.finishCleanup(jobId)
+          this.finishCleanup(jobId, 'done', finalText, undefined, updated)
           this.emit({ jobId, type: 'done', text: finalText, history: updated ?? undefined })
           return
         } else if (chunk.type === 'error') {
@@ -170,7 +217,7 @@ export class OptimizeService {
         durationMs: Date.now() - startedAt,
         model: 'doubao-web'
       })
-      this.finishCleanup(jobId)
+      this.finishCleanup(jobId, 'done', acc.trim(), undefined, updated)
       this.emit({ jobId, type: 'done', text: acc.trim(), history: updated ?? undefined })
     } catch (e: unknown) {
       const aborted = controller.signal.aborted || isAbortError(e)
@@ -181,7 +228,7 @@ export class OptimizeService {
         error: aborted ? null : message,
         durationMs: Date.now() - startedAt
       })
-      this.finishCleanup(jobId)
+      this.finishCleanup(jobId, aborted ? 'cancelled' : 'error', acc, aborted ? undefined : message, updated)
       this.emit({
         jobId,
         type: aborted ? 'cancelled' : 'error',
@@ -191,8 +238,16 @@ export class OptimizeService {
     }
   }
 
-  private finishCleanup(jobId: string): void {
+  private finishCleanup(
+    jobId: string,
+    status: JobOutcome['status'],
+    text: string,
+    error?: string,
+    history?: HistoryRow | null
+  ): void {
+    const job = this.jobs.get(jobId)
     this.jobs.delete(jobId)
+    job?.resolve({ status, text, error, history: history ?? undefined })
   }
 
   cancel(jobId: string): boolean {

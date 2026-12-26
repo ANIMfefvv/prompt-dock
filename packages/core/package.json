@@ -1,8 +1,8 @@
 {
   "name": "@promptdock/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "PromptDock 核心库（提示词引擎 / 模板 / 服务层，v0.2.0 起：类型 / 提示词构造 / 阶段表）",
+  "description": "PromptDock 核心库（类型 / 提示词引擎 / 内置模板 / 阶段表）",
   "license": "AGPL-3.0-only",
   "type": "module",
   "main": "./src/index.ts",

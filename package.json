@@ -1,8 +1,8 @@
 {
   "name": "prompt-dock",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "PromptDock（提示坞）— 与豆包双向互通的 Prompt 工作台（Electron 桌面端，P1 核心闭环（豆包网页驱动 + 优化/迭代/历史））",
+  "description": "PromptDock（提示坞）— 与豆包双向互通的 Prompt 工作台（Electron 桌面端，P2 双向 MCP + 全新界面）",
   "license": "AGPL-3.0-only",
   "author": "PromptDock contributors",
   "engines": {
@@ -13,7 +13,8 @@
     "dev": "pnpm --filter @promptdock/desktop dev",
     "build": "pnpm --filter @promptdock/desktop build",
     "typecheck": "pnpm -r typecheck",
-    "dist:win": "pnpm --filter @promptdock/desktop dist:win"
+    "dist:win": "pnpm --filter @promptdock/desktop dist:win",
+    "release:notes": "node scripts/release-notes.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

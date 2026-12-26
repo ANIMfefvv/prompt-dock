@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 需要完整历史：release-notes 要从上一个 tag 算 Commits 与 Full Changelog
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -30,16 +32,20 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Build Windows installer
+      - name: Build Windows installer (NSIS) and portable zip
         run: pnpm dist:win
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      - name: Generate release notes from CHANGELOG
+        run: node scripts/release-notes.mjs --tag "${{ github.ref_name }}" --out release-notes.md
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          name: PromptDock: ${{ github.ref_name }}
+          body_path: release-notes.md
           files: |
             apps/desktop/release/*.exe
+            apps/desktop/release/*.zip
             apps/desktop/release/*.blockmap
-            apps/desktop/release/latest.yml
