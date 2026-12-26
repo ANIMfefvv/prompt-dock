@@ -43,7 +43,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: PromptDock: ${{ github.ref_name }}
+          name: "PromptDock: ${{ github.ref_name }}"
           body_path: release-notes.md
           files: |
             apps/desktop/release/*.exe
