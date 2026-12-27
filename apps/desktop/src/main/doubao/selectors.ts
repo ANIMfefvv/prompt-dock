@@ -19,7 +19,19 @@ export interface SelectorCandidate {
   text?: string
 }
 
-export type ControlKey = 'input' | 'send' | 'stop' | 'newChat' | 'reply' | 'login' | 'deepThink' | 'webSearch'
+export type ControlKey =
+  | 'input'
+  | 'send'
+  | 'stop'
+  | 'newChat'
+  | 'reply'
+  | 'login'
+  | 'deepThink'
+  | 'webSearch'
+  | 'modeSwitch'
+  | 'modelButton'
+  | 'modelMenu'
+  | 'modelItem'
 
 export interface SelectorConfig {
   version: number
@@ -27,11 +39,11 @@ export interface SelectorConfig {
   controls: Record<ControlKey, SelectorCandidate[]>
 }
 
-export const SELECTORS_VERSION = 2
+export const SELECTORS_VERSION = 3
 
 export const DEFAULT_SELECTORS: SelectorConfig = {
   version: SELECTORS_VERSION,
-  note: 'PromptDock 豆包网页驱动选择器表（v0.2.0 实测校准；可在本文件微调后保存生效，无需重装）',
+  note: 'PromptDock 豆包网页驱动选择器表（v0.3.1 实测校准：新增 对话/工作 切换与工作模式模型菜单；可在本文件微调后保存生效，无需重装）',
   controls: {
     input: [
       { css: '[data-testid="chat_input"] [contenteditable="true"]' },
@@ -78,7 +90,12 @@ export const DEFAULT_SELECTORS: SelectorConfig = {
       { css: '[data-testid*="search_switch"]' },
       { text: '联网搜索' },
       { text: '联网' }
-    ]
+    ],
+    // ↓ v0.3.1：工作模式（豆包账号模型）相关
+    modeSwitch: [{ css: '[data-testid="conversation-mode-switch"]' }],
+    modelButton: [{ css: '[data-testid="chat_input_action_model"]' }],
+    modelMenu: [{ css: '[role="menu"]' }],
+    modelItem: [{ css: '[role="menuitem"]' }]
   }
 }
 

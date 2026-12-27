@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
 import McpPanel from './McpPanel.vue'
+import ModelCenter from './ModelCenter.vue'
 
 const props = defineProps<{
   info: AppInfo | null
@@ -11,6 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'refresh-status'): void
   (e: 'settings-changed', key: string, value: unknown): void
+  (e: 'open-dock'): void
 }>()
 
 const checks = ref<SelfCheckItem[] | null>(null)
@@ -98,21 +100,31 @@ onUnmounted(() => {
     <div class="settings-inner">
       <h1 class="page-title">设置</h1>
 
-      <!-- 模型后端 -->
+      <!-- 模型中心（v0.3.1）：豆包账号模型 + API 服务商 -->
       <div class="sec">
-        <div class="sec-title">模型后端</div>
+        <div class="sec-title">模型中心</div>
+        <ModelCenter :status="status" @refresh-status="emit('refresh-status')" @open-dock="emit('open-dock')" />
+      </div>
+
+      <!-- 模型后端说明 -->
+      <div class="sec">
+        <div class="sec-title">当前模型后端</div>
         <section class="card">
           <div class="row">
-            <span class="k">当前后端</span>
-            <span class="v">doubao-web · 豆包网页版（用你的豆包登录态，免 API Key）</span>
+            <span class="k">路由方式</span>
+            <span class="v">模型中心统一路由：在工作台输入框底部的「模型」条里选中的模型，工作台与 MCP 工具共用</span>
+          </div>
+          <div class="row">
+            <span class="k">豆包账号</span>
+            <span class="v">内嵌豆包网页 ·「工作」模式 · 消耗你的豆包个人账号额度（免 API Key，需在内嵌窗口登录一次）</span>
+          </div>
+          <div class="row">
+            <span class="k">API 模型</span>
+            <span class="v">OpenAI 兼容 / Anthropic 原生 / Gemini 原生 三类协议；国内、海外、本地共 24 家预设 + 自定义接口</span>
           </div>
           <div class="row">
             <span class="k">能力</span>
-            <span class="v">文本 · 流式 · 深度思考（尽力切换）· 联网搜索（尽力切换）</span>
-          </div>
-          <div class="row">
-            <span class="k">后续计划</span>
-            <span class="v dim">v0.3.0 仍然只有这一个后端；ark / OpenAI 兼容 / Ollama 在 v0.5.0 接入（Provider 接口已就位）。</span>
+            <span class="v">流式输出 · 豆包账号可选模型与推理强度 · 任务类型：优化 / 迭代 / 评测 / 改写 / 对比 / 提取变量 / 图像与视频提示词</span>
           </div>
         </section>
       </div>

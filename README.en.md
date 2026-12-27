@@ -2,7 +2,7 @@
 
 # PromptDock
 
-**A prompt workbench that talks both ways with Doubao** — use your Doubao session as the model (no API key), and expose PromptDock's 30 tools to Doubao or any MCP client.
+**A prompt workbench that talks both ways with Doubao** — use any of the 21 models in your Doubao account (on your own quota, no API key) or plug in any API provider, and expose PromptDock's 30 tools to Doubao or any MCP client.
 
 [![Release](https://img.shields.io/github/v/release/ANIMfefvv/prompt-dock?style=flat-square&label=release&color=0071e3)](https://github.com/ANIMfefvv/prompt-dock/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/ANIMfefvv/prompt-dock/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/ANIMfefvv/prompt-dock/actions/workflows/ci.yml)
@@ -10,11 +10,11 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-1d1d1f?style=flat-square)](#platform)
 [![Electron](https://img.shields.io/badge/Electron-45-2b2e33?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org/)
 
-[**Download v0.3.0**](https://github.com/ANIMfefvv/prompt-dock/releases/latest) · [Website (中文 / EN)](https://animfefvv.github.io/prompt-dock/) · [MCP in 3 steps](#mcp-in-3-steps) · [Roadmap](#roadmap) · [中文](./README.md)
+[**Download v0.3.1**](https://github.com/ANIMfefvv/prompt-dock/releases/latest) · [Website (中文 / EN)](https://animfefvv.github.io/prompt-dock/) · [MCP in 3 steps](#mcp-in-3-steps) · [Roadmap](#roadmap) · [中文](./README.md)
 
-<img src="./docs/screenshot-workbench.png" alt="PromptDock v0.3.0 workbench: history on the left, prompt input in the middle, Doubao's optimized result on the right" width="920" />
+<img src="./docs/screenshot-workbench.png" alt="PromptDock v0.3.1 workbench: 8 quick entries on top, prompt input and model bar in the middle, result on the right, template library below" width="920" />
 
-<sub>Real v0.3.0 UI · light-first, follows the system into dark mode · “write a primary-school essay about spring” returned in 9.6s</sub>
+<sub>Real v0.3.1 UI · light-first, follows the system into dark mode · 8 quick entries + template library / favorites + the model bar under the prompt box</sub>
 
 </div>
 
@@ -22,58 +22,71 @@
 
 ## What is this
 
-PromptDock is a local desktop prompt workbench built around **two-way interoperability with Doubao**:
+PromptDock is a local desktop prompt workbench that works in three directions:
 
 | Direction | Meaning | Status |
 |---|---|---|
-| Doubao → your model | Use your Doubao session as the model backend — no API key, no switching apps — to run optimize → iterate → history | ✅ v0.2.0 |
+| Doubao account → your model | Pick any of the 21 models inside your Doubao account plus reasoning effort right from the model bar — on your own Doubao personal quota, no API key | ✅ v0.3.1 |
+| Any API → your model | 24 built-in provider presets (12 China / 10 global / 2 local) plus a custom OpenAI-compatible endpoint: paste a key, fetch models, pick one | ✅ v0.3.1 |
 | You → Doubao's tools | A built-in local MCP server (30 tools) that Doubao / Cursor / Claude Code and any MCP client can call for optimize / templates / favorites / history / contexts / evaluation | ✅ v0.3.0 |
 
-- Current version: **v0.3.0 · P2 Bidirectional MCP** (v0.1.0 scaffold → v0.2.0 core loop → v0.3.0 MCP + new UI)
+- Current version: **v0.3.1 · P2.1 Model Center** (v0.1.0 scaffold → v0.2.0 core loop → v0.3.0 MCP + new UI → v0.3.1 model center + home quick entries)
 - License: AGPL-3.0-only ｜ Platform: Windows 10/11 x64 ｜ All data stays local (`%APPDATA%\promptdock`)
 
-## What's new in v0.3.0
+## What's new in v0.3.1
 
-- **Bidirectional MCP**: a local Streamable HTTP server at `http://127.0.0.1:18765/mcp` with **30 tools**, 2 resources (templates / favorites) and 20 built-in prompts. It binds to `127.0.0.1` only and checks `Authorization: Bearer <token>` on every request; toggle it, change the port, copy the client config, read the call log and roll back write operations from **Settings → MCP**.
-- **A brand-new interface** in Apple's design language: borderless title bar, segmented controls, iOS-style switches and grouped cards; light-first with automatic dark mode; the workbench, history and settings were rebuilt and an MCP panel was added.
-- **Two download formats**: `PromptDock-Setup-0.3.0-win-x64.exe` (installer wizard) and `PromptDock-0.3.0-win-x64.zip` (portable).
-- **Automated release notes**: each Release body is generated from CHANGELOG (bilingual Highlights / Changes / Fixes + Commits + Full Changelog), titled `PromptDock: v0.3.0`.
-- **Bilingual website**: [animfefvv.github.io/prompt-dock](https://animfefvv.github.io/prompt-dock/).
+- **Model Center**: a new **model bar** under the prompt box opens a picker with the **21 models in your Doubao account** (Auto / Doubao 2.2 Turbo / DeepSeek V4.1 Flash / Doubao 2.1 Lite & Pro / Kimi K3.2 & K3.1 / Qwen 4 & 3.8 / GLM 5.4 & 5.3 / MiniMax M4 / MiMo V2.6 / Step 5, with multiplier and promo labels) and **reasoning effort** (Auto / Low / Medium / High) — all on your own Doubao account quota, no API key.
+- **24 API providers, your pick**: grouped as All / China / Global / Local & custom — 12 in China (Ark, DeepSeek, Moonshot, Qwen, Zhipu, MiniMax, Qianfan, Spark, Hunyuan, StepFun, SiliconFlow, ModelScope), 10 global (OpenAI, Anthropic, Gemini, xAI, Mistral, Groq, OpenRouter, Together, Azure OpenAI, GitHub Models) and 2 local (Ollama, custom OpenAI-compatible endpoint). Paste a key → Save & fetch → test → use it from the model bar. Keys are encrypted by the OS (Windows DPAPI) and stay local; only the last 4 characters are shown.
+- **A home screen that shows what it does**: **8 quick entries** on top (optimize prompt / system prompt / iterate / evaluate / compare two versions / extract variables / image prompt / video prompt), example prompts, a **template library (20 built-in) and Favorites panel**, a variable-fill dialog, and one-click Favorite / Save-as-template on results.
+- **Projects (contexts)**: create and switch projects from the top of the sidebar; history is scoped per project and legacy records are migrated into the default project.
+- **MCP and polish carried over**: the 30 tools and MCP panel keep everything from v0.3.0, and the new screens reuse the same Apple-style design tokens so light / dark adapt automatically.
 
 ### Gallery
 
-| Settings | MCP panel |
+| Model bar (models / reasoning effort) | Settings → Model Center (Doubao account + 24 API providers) |
 |---|---|
-| <img src="./docs/screenshot-settings.png" alt="Settings: model backend, Doubao web driver, MCP service" width="440" /> | <img src="./docs/screenshot-mcp.png" alt="MCP panel: toggle, endpoint, port, token, client config" width="440" /> |
-| Grouped-card settings; driver self-check lists the selector each control matched | Endpoint / port / token / one-click copyable client config |
+| <img src="./docs/screenshot-model-bar.png" alt="Model bar picker: 21 Doubao account models with multiplier labels" width="440" /> | <img src="./docs/screenshot-settings.png" alt="Model Center in Settings: Doubao account card, reasoning effort, 21 model chips and API models" width="440" /> |
+| Click the model bar: 21 Doubao account models + reasoning effort + your API models | Doubao account: login state, current model, reasoning effort, 21 model chips; API models below |
 
-<img src="./docs/screenshot-mcp-audit.png" alt="Lower part of the MCP panel: call log with one-click rollback" width="920" />
+<img src="./docs/screenshot-model-center.png" alt="Model Center API providers: 12 China / 10 global / 2 local" width="920" />
 
-<sub>Call log: every MCP tool call is recorded; write operations (favorites / templates / contexts / settings) carry snapshots and can be rolled back</sub>
+<sub>API models: 24 provider presets (China / Global / Local & custom); open one, paste a key → save & fetch → test → pick it in the model bar</sub>
+
+| MCP panel | MCP call log |
+|---|---|
+| <img src="./docs/screenshot-mcp.png" alt="MCP panel: toggle, endpoint, port, token, client config" width="440" /> | <img src="./docs/screenshot-mcp-audit.png" alt="MCP call log with one-click rollback" width="440" /> |
+| Endpoint / port / token / one-click copyable client config | Call log: write operations carry snapshots and can be rolled back |
 
 ## Features
 
 | | Feature | Notes |
 |---|---|---|
-| 🔌 | **Doubao connection** | Click the “豆包未连接” pill at the top right; the Doubao web page opens embedded at the bottom (`WebContentsView` + persistent `persist:doubao` partition). Log in once and stay logged in; guest mode also works (with limits) |
+| 🔌 | **Doubao connection** | Click the “豆包未连接” pill at the top right; the Doubao web page opens embedded at the bottom (`WebContentsView` + persistent `persist:doubao` partition). Log in once and stay logged in |
+| 🎛 | **Model bar** | The “模型” bar under the prompt box switches between Doubao account models (21 + reasoning effort) and connected API models; the workbench and MCP tools share the same selection |
+| 🧠 | **Doubao account models** | Pick a model straight from Doubao's Work-mode model menu — billed to your own Doubao personal quota; the default “自动（小额免费）” never touches the menu and behaves exactly like v0.3.0 |
+| 🔑 | **API providers** | 24 presets + a custom OpenAI-compatible endpoint (OpenAI-compatible / native Anthropic / native Gemini protocols); keys are OS-encrypted and only the last 4 characters are shown |
 | ✍️ | **Optimize** | Paste a prompt → pick “用户提示词 / 系统提示词” → “开始优化” (or `Ctrl / ⌘ + Enter`) → streamed result → copy with one click |
-| 🔁 | **Iterate** | Add a one-line revision request to a result → get the next version; history keeps the version chain via `parent_id` |
-| 🗂 | **History** | Every optimize / iterate run is stored in local SQLite (`%APPDATA%\promptdock\promptdock.sqlite`); open or delete any row |
-| 🧩 | **MCP service** | 30 tools (see below), plus MCP Resources and Prompts; token / port / toggle live in Settings |
+| 🔁 | **Iterate** | Add a one-line revision request → get the next version; history keeps the version chain via `parent_id` |
+| 🧪 | **Evaluate / compare / extract variables / image & video prompts** | One click from the 8 quick entries on top; evaluation results offer “rewrite a version from this evaluation” |
+| 🗂 | **History & projects** | Every task lands in local SQLite (`%APPDATA%\promptdock\promptdock.sqlite`); history is scoped per project and can be opened or deleted |
+| 🧩 | **Templates & favorites** | 20 original built-in templates (protected) + Favorites: click a card below the workbench to fill the input; fill `{{variables}}` in a dialog; Favorite / Save as template from results |
+| 🔗 | **MCP service** | 30 tools (see below) plus MCP Resources and Prompts; token / port / toggle live in Settings |
 | 🛡 | **Audit & rollback** | Snapshots of MCP writes go to `mcp_audit`; click “回滚” in the call log to undo |
-| 🧱 | **Data layer** | Favorites (category / tags / version), templates (20 original built-ins, protected from edits/deletes), contexts (default project + switching) — exposed through MCP today, with UI arriving in v0.4.0 |
-| ⚙️ | **Settings & self-check** | Login state, driver self-check (input / send / reply / stop / new chat / login button), external selector table `selectors.json` (edit and hot-reload), defaults, data folder |
+| ⚙️ | **Settings & self-check** | Model Center, current model backend, Doubao web driver (self-check lists the selector each control matched), external selector table `selectors.json` (edit and hot-reload), MCP service, defaults, data folder |
 | ⏹ | **Cancellable** | “取消生成” clicks Doubao's stop button; whatever was generated stays in history |
 
-> [!WARNING]
-> Current limits: verified on Windows only; the installer is unsigned (SmartScreen shows “Unknown publisher” — choose “More info → Run anyway”); `generate_image` / `generate_video` are v0.5.0 placeholders (they return a clear message); long logged-in sessions are untested; Doubao page redesigns may require updating the selector table.
+> [!IMPORTANT]
+> **Picking a specific Doubao account model requires signing in first**: log in once inside the embedded Doubao window (QR code / phone). In guest mode, choosing a specific model gets reset by Doubao, and PromptDock now tells you to sign in within ~10 seconds instead of hanging. The default “自动（小额免费）” behaves the same as v0.3.0 once logged in.
 
-Security baseline: `contextIsolation` / `sandbox` / no Node / window-open and cross-origin navigation blocked / CSP in the renderer; the embedded Doubao page gets no preload and no Electron privileges. The MCP server binds to `127.0.0.1` only, validates the `Host` header and a Bearer token (constant-time compare) and rejects non-local origins.
+> [!WARNING]
+> Current limits: verified on Windows only; the installer is unsigned (SmartScreen shows “Unknown publisher” — choose “More info → Run anyway”); `generate_image` / `generate_video` are v0.5.0 placeholders (they return a clear message); **the API provider pipeline was verified against a local mock OpenAI-compatible server, not against real keys for each provider**; picking specific Doubao account models relies on the embedded page's Work-mode model menu structure, which Doubao redesigns may break (update `selectors.json`); long logged-in sessions are untested.
+
+Security baseline: `contextIsolation` / `sandbox` / no Node in renderer / blocked new windows and cross-origin navigation / renderer CSP; the embedded Doubao page has no preload and no Electron privileges. The MCP server binds to `127.0.0.1` only and checks the `Host` header and a Bearer token (constant-time compare), rejecting non-local origins. API keys are encrypted with Electron `safeStorage` (DPAPI on Windows).
 
 ## MCP in 3 steps
 
-1. Open **Settings → MCP**, confirm the status reads “运行中 · 127.0.0.1:18765”.
-2. Click **复制配置（含令牌）** and paste the JSON into your MCP client's config (or fill the URL and `Authorization` header by hand):
+1. Open **Settings → MCP** and make sure the status reads “运行中 · 127.0.0.1:18765”.
+2. Click **复制配置（含令牌）** (copy config with token) and paste the JSON into your MCP client's config (or fill in the URL + `Authorization` header by hand):
 
 ```json
 {
@@ -81,18 +94,18 @@ Security baseline: `contextIsolation` / `sandbox` / no Node / window-open and cr
     "promptdock": {
       "type": "http",
       "url": "http://127.0.0.1:18765/mcp",
-      "headers": { "Authorization": "Bearer <token>" }
+      "headers": { "Authorization": "Bearer <access token>" }
     }
   }
 }
 ```
 
-3. Call tools from the client, for example:
-   - `optimize_prompt` `{ "text": "write a short essay about spring for primary school" }` → returns the optimized prompt and a `historyId`
+3. Call tools from your client, for example:
+   - `optimize_prompt` `{ "text": "帮我写一个关于春天的小学作文" }` → returns the optimized prompt and a `historyId` (using the model selected in the model bar)
    - `optimize_prompt` `{ "template": "builtin:writing-polish", "variables": { "文体": "朋友圈", "目标读者": "客户", "语气": "轻松", "篇幅": "120", "原文": "……" } }`
-   - `list_templates` / `get_template` / `search_favorites` / `list_history` / `get_status`
+   - `list_models` (lists Doubao account models plus connected API models) / `list_templates` / `search_favorites` / `list_history` / `get_status`
 
-**All 30 tools**
+**30 tools**
 
 | Group | Tools |
 |---|---|
@@ -106,96 +119,103 @@ Security baseline: `contextIsolation` / `sandbox` / no Node / window-open and cr
 
 ## Download & install
 
-Grab either asset of `v0.3.0` from [Releases](https://github.com/ANIMfefvv/prompt-dock/releases/latest):
+Grab either file for `v0.3.1` from [Releases](https://github.com/ANIMfefvv/prompt-dock/releases/latest):
 
 | File | Format | How to use |
 |---|---|---|
-| `PromptDock-Setup-0.3.0-win-x64.exe` | Installer wizard (NSIS) | Double-click, pick an install folder, get desktop / Start-menu shortcuts; uninstall from “Apps & features” |
-| `PromptDock-0.3.0-win-x64.zip` | Portable | Unzip anywhere and run `PromptDock.exe` (data still lives in `%APPDATA%\promptdock`) |
+| `PromptDock-Setup-0.3.1-win-x64.exe` | Installer wizard (NSIS) | Double-click to install; choose the folder; desktop / Start-menu shortcuts are created; uninstall from Apps & features |
+| `PromptDock-0.3.1-win-x64.zip` | Portable zip | Unzip anywhere and run `PromptDock.exe` (data still lives in `%APPDATA%\promptdock`) |
 
-> If SmartScreen appears on first launch: “More info → Run anyway”.
+> If SmartScreen shows up on first launch, choose “More info → Run anyway”.
 
-### Quick start (3 steps)
+### Quick start (4 steps)
 
-1. Launch PromptDock and click the “豆包未连接” pill → the Doubao page opens at the bottom → log in once (or stay in guest mode).
-2. Back in the workbench, paste your prompt → click “开始优化” (`Ctrl / ⌘ + Enter`) → watch the streamed result on the right.
-3. Not happy? Type a revision in “继续迭代”. Want Doubao to call your prompt library? Go to **Settings → MCP → 复制配置（含令牌）**.
+1. Launch PromptDock, click “豆包未连接” at the top right → the Doubao web page appears at the bottom → sign in once with your Doubao account (QR code / phone).
+2. Click the “模型” bar under the prompt box and pick a Doubao account model (e.g. 豆包 2.2 Turbo / DeepSeek V4.1 Flash) and reasoning effort — or go to **Settings → Model Center → API 模型**, paste a provider key and hit “保存并拉取”.
+3. Back on the workbench: click any quick entry on top (or just paste a prompt) → “开始优化” (`Ctrl / ⌘ + Enter`) → watch the result stream in; write a one-line revision to keep iterating.
+4. To let Doubao call your prompt library, go to **Settings → MCP → 复制配置（含令牌）**.
 
 ## Platform
 
-- **Windows**: tested (Windows 10/11 x64; installer + portable zip).
-- **macOS**: title bar already adapted for inset traffic lights; not built yet (planned for P6).
+- **Windows**: tested (Windows 10/11 x64, installer + portable zip).
+- **macOS**: title bar already adapted for inset traffic lights; not built yet (P6).
 
 ## Project layout
 
 <details>
-<summary>Expand: v0.3.0 layout</summary>
+<summary>Expand: v0.3.1 layout</summary>
 
 ```
-v0.3.0/
+v0.3.1/
 ├─ LICENSE / README.md / README.en.md / CHANGELOG.md / CONTRIBUTING.md / SECURITY.md
-├─ .github/workflows/         ci.yml, release.yml (tag → artifacts + Release), pages.yml (website)
-├─ scripts/release-notes.mjs  Release body generator (CHANGELOG → bilingual sections + Commits + Full Changelog)
+├─ .github/workflows/         ci.yml (typecheck + build), release.yml (tag → installer + Release), pages.yml (website)
+├─ scripts/release-notes.mjs  Release body generator (CHANGELOG → bilingual body + Commits + Full Changelog)
 ├─ site/                      Bilingual landing site (GitHub Pages, 中文 / EN switch)
 ├─ docs/                      Real UI screenshots used by the READMEs
 ├─ apps/desktop/              Electron app (Electron 45 + Vue 3 + TypeScript + Vite)
 │  ├─ electron-builder.yml    NSIS installer (PromptDock-Setup-*) + portable zip (PromptDock-*)
 │  └─ src/
 │     ├─ main/
-│     │  ├─ index.ts           Main process: borderless window, IPC, MCP lifecycle, single instance, data dir
+│     │  ├─ index.ts           Main process: frameless window, IPC (optimize / history / settings / models / providers / contexts / templates / favorites / mcp), MCP lifecycle
 │     │  ├─ db.ts              SQLite: history / settings / favorites / templates / contexts / mcp_audit
-│     │  ├─ optimize-service.ts  Optimize / iterate jobs + streaming events + persistence + await API for MCP
+│     │  ├─ optimize-service.ts  Tasks (optimize / iterate / evaluate / rewrite / compare / extract variables / image & video prompts) + stream events + persistence
+│     │  ├─ providers/
+│     │  │  ├─ catalog.ts      24 provider presets (12 China / 10 global / 2 local)
+│     │  │  ├─ api-client.ts   OpenAI-compatible / native Anthropic / native Gemini clients (stream, fetch models, test)
+│     │  │  ├─ router.ts       Unified model router: doubao:<model> or api:<provider>:<model>, encrypted key storage
+│     │  │  └─ doubao-web.ts   Doubao web provider (default Auto / specific model / reasoning effort)
+│     │  ├─ doubao/            Doubao web driver (WebContentsView + pure DOM scripts + CDP input + selector table)
 │     │  ├─ mcp/
-│     │  │  ├─ server.ts       McpService: 127.0.0.1 + Bearer + Host check + audit / rollback
+│     │  │  ├─ server.ts       McpService: 127.0.0.1 + Bearer + Host checks + audit / rollback
 │     │  │  └─ tools.ts        30 tools + Resources + Prompts
-│     │  ├─ doubao/            Doubao web driver (WebContentsView + DOM scripts + selector table)
-│     │  └─ providers/doubao-web.ts
-│     ├─ preload/index.ts      contextBridge allow-listed API (incl. mcp:*)
-│     └─ renderer/src/         Vue 3: App / Workbench / HistoryList / SettingsView / McpPanel + style.css (Apple-style tokens)
-└─ packages/core/              Core: types / provider interface / templates / variables / extended prompt builders
+│     ├─ preload/index.ts      contextBridge whitelist API (including models:* / providers:* / contexts:* / templates:* / favorites:*)
+│     └─ renderer/src/         Vue 3: App / Workbench / ModelCenter / HistoryList / SettingsView / McpPanel + style.css
+└─ packages/core/              Core library: types / provider interfaces / templates / variables / extended prompt builders / phase roadmap
 ```
 
 </details>
 
 ## Development
 
-Requirements: Node ≥ 22.12, pnpm 12 (`corepack enable` picks it up)
+Requirements: Node ≥ 22.12, pnpm 12 (`corepack enable` picks the right version)
 
 ```bash
-pnpm install        # install dependencies (.npmrc already points to npmmirror and Electron mirrors)
+pnpm install        # install deps (.npmrc already points at npmmirror and the Electron mirror)
 pnpm dev            # start Electron in dev mode
-pnpm typecheck      # type check (main + renderer)
-pnpm build          # build to apps/desktop/out
-pnpm dist:win       # build Windows installer + portable zip into apps/desktop/release
-pnpm release:notes  # dry-run the Release body locally (--tag v0.3.0)
+pnpm typecheck      # typecheck main + renderer
+pnpm build          # build into apps/desktop/out
+pnpm dist:win       # build the Windows installer + portable zip into apps/desktop/release
+pnpm release:notes  # dry-run the Release body (--tag v0.3.1)
 ```
 
 > [!TIP]
-> Behind a network that breaks certificate chains, set the mirrors first: `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`, `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`, `CSC_IDENTITY_AUTO_DISCOVERY=false`. GitHub Actions uses the official sources and needs none of these.
+> Behind a proxy, if packaging fails with `unable to verify the first certificate`, set the mirrors first:
+> `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`, `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`, `CSC_IDENTITY_AUTO_DISCOVERY=false`. GitHub Actions uses the official sources and needs none of these.
 
 ## Roadmap
 
-One stage per version, one self-contained folder per version.
+One stage per version, one folder per version (every version folder is a complete self-contained project).
 
 | Version | Stage | Content |
 |---|---|---|
-| v0.1.0 | P0 Scaffold | Project skeleton, packaging, CI, OSS files |
+| v0.1.0 | P0 Scaffold | Project skeleton, packaging, CI, open-source files |
 | v0.2.0 | P1 Core loop | Embedded Doubao web driver + basic optimize / iterate / history |
-| **v0.3.0** | **P2 Bidirectional MCP** | **Local MCP server (30 tools) + Apple-style UI + installer & portable zip + website + automated release notes (current)** |
-| v0.4.0 | P3 Full workbench | UI for templates / favorites / contexts / Pro multi-turn / variables / evaluation |
-| v0.5.0 | P4 More capabilities | Image / video (`generate_image` / `generate_video` go live) + pluggable providers (Doubao web / Ark / OpenAI-compatible / Ollama) |
+| v0.3.0 | P2 Bidirectional MCP | Local MCP server (30 tools) + Apple-style UI + installer & portable zip + website + automated release notes |
+| **v0.3.1** | **P2.1 Model Center** | **Model bar + Model Center (21 Doubao account models + 24 API providers) + 8 home quick entries + template & favorites panels + project switching (current)** |
+| v0.4.0 | P3 Full workbench | Templates / favorites / contexts / multi-turn / variables / evaluation UI |
+| v0.5.0 | P4 More capabilities | Image / video (`generate_image` / `generate_video` go live) + more provider capabilities |
 | v1.0.0 | P5 Migration & launch | One-click import from PromptOptimizer + i18n + public launch |
 | v1.1.0 | P6 Dual client | Doubao desktop client UI automation (self-healing + calibration) + macOS |
 
-## Releasing
+## Releases
 
-- Push a `v*` tag → `Release` workflow: typecheck & build → `electron-builder` produces the installer `.exe` and portable `.zip` → `scripts/release-notes.mjs` builds the body from CHANGELOG → GitHub Release is created (title `PromptDock: vX.Y.Z`).
-- Push to `main` → `CI` runs `pnpm typecheck` + `pnpm build`; changes under `site/` auto-deploy the website via `Pages`.
-- To edit Release copy, edit only the three sections (Highlights / Changes / Fixes) for that version in `CHANGELOG.md` — one Chinese line then one English line per item.
+- Pushing a `v*` tag triggers `Release`: typecheck & build → `electron-builder` produces the installer `.exe` and portable `.zip` → `scripts/release-notes.mjs` generates the body from CHANGELOG → a GitHub Release titled `PromptDock: vX.Y.Z` is created.
+- Pushing `main` runs `CI` (`pnpm typecheck` + `pnpm build`); changes under `site/` auto-deploy the website through `Pages`.
+- To change release copy, edit only the three sections (Highlights / Changes / Fixes) of that version in `CHANGELOG.md`, one Chinese line + one English line each.
 
 ## Disclaimer
 
-PromptDock is a personal open-source project and is not affiliated with ByteDance or Doubao. Automating your Doubao session relies on your own login; use it for personal learning only, follow Doubao's terms, and accept the account risk yourself.
+PromptDock is a personal open-source project and is not affiliated with ByteDance or Doubao. Automating your Doubao session (including the Work-mode model menu) relies on Doubao's own web capabilities, your own login and your own account quota; use it for personal learning only and follow Doubao's terms — you bear the account risk yourself.
 
 ## License
 

@@ -10,7 +10,7 @@
  *
  * 用法：
  *   node scripts/release-notes.mjs                 # tag 取 GITHUB_REF_NAME 或当前 git 指向的 tag
- *   node scripts/release-notes.mjs --tag v0.3.0 --out release-notes.md
+ *   node scripts/release-notes.mjs --tag v0.3.1 --out release-notes.md
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'

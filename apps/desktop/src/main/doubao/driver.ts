@@ -2,12 +2,19 @@ import { BrowserWindow, WebContentsView, session, shell, type Rectangle } from '
 import { loadSelectors, type SelectorConfig } from './selectors'
 import {
   buildFillScript,
+  buildLoginWallScript,
+  buildMenuStateScript,
+  buildMenuItemPointScript,
   buildNewChatScript,
   buildProbeScript,
   buildReadScript,
   buildSendScript,
   buildStopScript,
   buildToggleScript,
+  buildUiStateScript,
+  type DoubaoMenuState,
+  type DoubaoSubItem,
+  type DoubaoUiState,
   type ProbeResult
 } from './page-script'
 
@@ -43,6 +50,20 @@ export interface SelfCheckItem {
   note: string
 }
 
+export interface DoubaoModelInfo {
+  /** 统一模型 id：doubao:<key>（豆包页面无 data-selector-key 的项为 doubao:~名称） */
+  id: string
+  key: string
+  name: string
+  /** 倍率 / 活动标签，例如 “限时优惠 0.01x”“小额免费” */
+  tag: string | null
+  order: number
+}
+
+export type DoubaoReasoningLevel = 'auto' | 'low' | 'medium' | 'high'
+
+const REASONING_LABEL: Record<DoubaoReasoningLevel, string> = { auto: '自动', low: '低', medium: '中', high: '高' }
+
 export interface SendOptions {
   newChat: boolean
   deepThink?: boolean
@@ -51,6 +72,12 @@ export interface SendOptions {
   signal: AbortSignal
   onUpdate?: (fullText: string) => void
   onStatus?: (status: 'new-chat' | 'sending' | 'generating') => void
+  /** 豆包账号模型（工作模式菜单项 key，如 seed-lite-7b / ~自动）；不传 = 不切模型（沿用页面当前模式） */
+  modelKey?: string
+  /** 目标模型名（用于切换后校验按钮文字，如 “豆包 2.1 Lite”） */
+  modelName?: string
+  /** 推理强度（auto = 不动页面默认） */
+  reasoning?: DoubaoReasoningLevel
 }
 
 /**
@@ -328,6 +355,228 @@ export class DoubaoWebDriver {
     return items
   }
 
+  // ---------- 工作模式模型菜单（v0.3.1） ----------
+
+  private wc(): Electron.WebContents | null {
+    const view = this.view
+    if (!view || view.webContents.isDestroyed()) return null
+    return view.webContents
+  }
+
+  /** 通过 Electron 的 DevTools 协议给内嵌豆包页发真实输入事件（页面隐藏 / 未显示时也生效） */
+  private ensureAttached(wc: Electron.WebContents): boolean {
+    try {
+      if (!wc.debugger.isAttached()) wc.debugger.attach('1.3')
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /** 发一次真实鼠标左键点击：优先 CDP Input（对隐藏的 WebContentsView 也有效），失败退回 sendInputEvent */
+  private async mouseClick(x: number, y: number): Promise<void> {
+    const wc = this.wc()
+    if (!wc) return
+    const px = Math.max(1, Math.round(x))
+    const py = Math.max(1, Math.round(y))
+    if (this.ensureAttached(wc)) {
+      try {
+        await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x: px, y: py })
+        await sleep(60)
+        await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mousePressed', x: px, y: py, button: 'left', buttons: 1, clickCount: 1 })
+        await sleep(40)
+        await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseReleased', x: px, y: py, button: 'left', buttons: 0, clickCount: 1 })
+        return
+      } catch {
+        /* 退回 sendInputEvent */
+      }
+    }
+    wc.sendInputEvent({ type: 'mouseMove', x: px, y: py })
+    await sleep(70)
+    wc.sendInputEvent({ type: 'mouseDown', x: px, y: py, button: 'left', clickCount: 1 })
+    await sleep(50)
+    wc.sendInputEvent({ type: 'mouseUp', x: px, y: py, button: 'left', clickCount: 1 })
+  }
+
+  private async pressKey(keyCode: string): Promise<void> {
+    const wc = this.wc()
+    if (!wc) return
+    if (keyCode === 'Escape' && this.ensureAttached(wc)) {
+      try {
+        const base = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 }
+        await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', ...base })
+        await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...base })
+        await sleep(200)
+        return
+      } catch {
+        /* 退回 sendInputEvent */
+      }
+    }
+    wc.sendInputEvent({ type: 'keyDown', keyCode })
+    wc.sendInputEvent({ type: 'keyUp', keyCode })
+    await sleep(200)
+  }
+
+  async getUiState(): Promise<DoubaoUiState | null> {
+    if (!this.view) return null
+    return await this.exec<DoubaoUiState>(buildUiStateScript(this.selectors()))
+  }
+
+  async readMenu(): Promise<DoubaoMenuState | null> {
+    if (!this.view) return null
+    return await this.exec<DoubaoMenuState>(buildMenuStateScript(this.selectors()))
+  }
+
+  /** 确保「对话 / 工作」切到「工作」（工作模式才会有完整的模型菜单） */
+  async ensureWorkMode(): Promise<boolean> {
+    const st = await this.getUiState()
+    if (!st) return false
+    if (st.mode === 'work') return true
+    const btn = st.modeButtons.find((b) => b.text.includes('工作'))
+    if (!btn) return false
+    await this.mouseClick(btn.x, btn.y)
+    for (let i = 0; i < 24; i++) {
+      await sleep(300)
+      const s2 = await this.getUiState()
+      if (s2?.mode === 'work') {
+        await sleep(300)
+        return true
+      }
+    }
+    return false
+  }
+
+  /** 打开模型菜单并返回菜单里读到的内容；打不开返回 null */
+  async openMenu(): Promise<DoubaoMenuState | null> {
+    let m = await this.readMenu()
+    if (m?.open) return m
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const st = await this.getUiState()
+      const b = st?.modelButton
+      if (!b) return null
+      await this.mouseClick(b.x, b.y)
+      for (let i = 0; i < 12; i++) {
+        await sleep(250)
+        m = await this.readMenu()
+        if (m?.open) return m
+      }
+    }
+    return m ?? null
+  }
+
+  async closeMenu(): Promise<void> {
+    const m = await this.readMenu()
+    if (!m?.open) return
+    await this.pressKey('Escape')
+    await sleep(250)
+    const m2 = await this.readMenu()
+    if (m2?.open) {
+      const st = await this.getUiState()
+      if (st?.modelButton) {
+        await this.mouseClick(st.modelButton.x, st.modelButton.y)
+        await sleep(300)
+      }
+    }
+  }
+
+  /** 读取豆包工作模式模型菜单（只读；会把页面切到「工作」模式） */
+  async listModels(): Promise<DoubaoModelInfo[]> {
+    const view = this.ensureView()
+    if (!view.webContents.getURL()) {
+      await view.webContents.loadURL(CHAT_URL).catch((e: unknown) => {
+        this.lastLoadError = String(e)
+      })
+    }
+    const p = await this.waitForInput(20000)
+    if (!p?.input.found) throw new Error('豆包页面还没加载好（找不到输入框）：请点右上角「豆包」状态胶囊打开豆包窗口稍等片刻')
+    const st = await this.getUiState()
+    let work = st?.mode === 'work'
+    if (!work) work = await this.ensureWorkMode()
+    if (!work) {
+      throw new Error('无法切到豆包「工作」模式：请先点右上角「豆包」状态胶囊，在豆包窗口里把「对话 / 工作」切到「工作」（或点「新对话」回到首页）后再试')
+    }
+    const menu = await this.openMenu()
+    if (!menu?.open) throw new Error('没能打开豆包模型菜单（页面可能改版或尚未加载完成）')
+    const models: DoubaoModelInfo[] = menu.items.map((it, idx) => ({
+      id: `doubao:${it.key}`,
+      key: it.key,
+      name: it.name,
+      tag: it.tag || null,
+      order: idx
+    }))
+    await this.closeMenu()
+    if (models.length === 0) throw new Error('豆包模型菜单里没有读到任何模型')
+    return models
+  }
+
+  /** 在模型菜单里点选目标模型，并校验输入框下方按钮文字是否变成目标模型名 */
+  async selectModel(target: { key: string; name: string }): Promise<{ ok: boolean; current: string }> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const menu = await this.openMenu()
+      if (!menu?.open) break
+      let pt = await this.exec<{ ok: boolean; x?: number; y?: number; inside?: boolean }>(
+        buildMenuItemPointScript(this.selectors(), target, true)
+      )
+      if (!pt?.ok) {
+        await this.closeMenu()
+        return { ok: false, current: (await this.getUiState())?.modelButton?.text ?? '' }
+      }
+      if (!pt.inside) {
+        await sleep(400)
+        pt = await this.exec<{ ok: boolean; x?: number; y?: number; inside?: boolean }>(
+          buildMenuItemPointScript(this.selectors(), target, false)
+        )
+      }
+      if (!pt?.ok || !pt.inside) {
+        await this.closeMenu()
+        break
+      }
+      await this.mouseClick(pt.x ?? 0, pt.y ?? 0)
+      for (let i = 0; i < 8; i++) {
+        await sleep(350)
+        const st = await this.getUiState()
+        const cur = st?.modelButton?.text ?? ''
+        if (cur && target.name && cur.includes(target.name)) return { ok: true, current: cur }
+        if (st && !st.menuOpen && i >= 3) break
+      }
+    }
+    const st = await this.getUiState()
+    return { ok: false, current: st?.modelButton?.text ?? '' }
+  }
+
+  /** 设置推理强度（自动 / 低 / 中 / 高）；返回设置后菜单里读到当前值 */
+  async setReasoning(level: DoubaoReasoningLevel): Promise<{ ok: boolean; current: string }> {
+    const label = REASONING_LABEL[level] ?? '自动'
+    const menu = await this.openMenu()
+    if (!menu?.open || !menu.reasoning) {
+      await this.closeMenu()
+      throw new Error('豆包模型菜单里没有「推理强度」选项')
+    }
+    if (menu.reasoning.value === label) {
+      await this.closeMenu()
+      return { ok: true, current: label }
+    }
+    await this.mouseClick(menu.reasoning.x, menu.reasoning.y)
+    let opt: DoubaoSubItem | undefined
+    for (let i = 0; i < 10 && !opt; i++) {
+      await sleep(300)
+      const m = await this.readMenu()
+      opt =
+        m?.submenu.find((o) => o.text === label) ||
+        m?.submenu.find((o) => o.text.split('\n')[0]?.trim() === label)
+    }
+    if (!opt) {
+      await this.closeMenu()
+      throw new Error('没能展开「推理强度」选项')
+    }
+    await this.mouseClick(opt.x, opt.y)
+    await sleep(500)
+    const m2 = await this.openMenu()
+    const cur = m2?.reasoning?.value ?? ''
+    await this.closeMenu()
+    return { ok: cur === label || cur.includes(label), current: cur || label }
+  }
+
   // ---------- 生成流程 ----------
 
   private assertAlive(signal: AbortSignal): void {
@@ -408,6 +657,38 @@ export class DoubaoWebDriver {
         this.assertAlive(signal)
       }
 
+      // 3.5) 豆包账号模型：切到「工作」模式 → 在模型菜单里选模型 → 可选推理强度
+      if (opts.modelKey) {
+        const work = await this.ensureWorkMode()
+        if (!work) {
+          throw new Error('找不到豆包「对话 / 工作」切换，无法选择豆包账号模型：请先新建对话回到首页后再试')
+        }
+        await sleep(400)
+        const target = { key: opts.modelKey, name: opts.modelName ?? '' }
+        const picked = await this.selectModel(target)
+        if (!picked.ok) {
+          const st = await this.status()
+          if (!st.loggedIn) {
+            throw new Error(
+              `切换豆包模型「${target.name || target.key}」需要先登录：当前是游客态，选模型会被豆包重置。请点右上角「豆包」状态胶囊，在弹出的豆包窗口里扫码登录后再试。`
+            )
+          }
+          throw new Error(
+            `切换豆包模型失败：目标「${target.name || target.key}」，输入框下方当前显示「${picked.current || '未知'}」`
+          )
+        }
+        if (opts.reasoning && opts.reasoning !== 'auto') {
+          try {
+            await this.setReasoning(opts.reasoning)
+          } catch {
+            /* 推理强度是尽力而为，失败不影响发送 */
+          }
+        }
+        this.assertAlive(signal)
+        p = await this.waitForInput(8000)
+        if (!p?.input.found) throw new Error('选完模型后找不到豆包输入框（页面可能重新加载了）')
+      }
+
       // 4) 可选能力开关（深度思考 / 联网搜索）—— 尽力而为，找不到不影响主流程
       for (const [key, desired] of [
         ['deepThink', opts.deepThink],
@@ -443,6 +724,7 @@ export class DoubaoWebDriver {
       }
       signal.addEventListener('abort', onAbort, { once: true })
       try {
+        let iter = 0
         while (true) {
           if (signal.aborted) {
             await this.clickStop()
@@ -455,11 +737,24 @@ export class DoubaoWebDriver {
             throw new Error(`等待豆包回复超时（${Math.round(opts.timeoutMs / 1000)} 秒）`)
           }
           await sleep(400)
+          iter += 1
           const r = await this.exec<{ text: string; generating: boolean; via: string | null }>(buildReadScript(sel, text))
           if (!r) continue
           const cur = (r.text || '').trim()
           const isNew = cur.length > 0 && cur !== baselineText
-          if (!isNew) continue
+          if (!isNew) {
+            // 游客态 / 登录失效：发送后弹出登录窗口、永远不会有回复 → 及时报错，别让用户干等超时
+            if (!lastText && iter % 12 === 0 && Date.now() - startedAt > 8000) {
+              const wall = await this.exec<{ wall: boolean; hit: string }>(buildLoginWallScript())
+              if (wall?.wall) {
+                await this.clickStop().catch(() => undefined)
+                throw new Error(
+                  `豆包弹出了登录窗口（${wall.hit || '登录'}）：当前游客态或登录已失效，需要登录后才能生成回复。请点右上角「豆包」状态胶囊，在弹出的豆包窗口里登录（扫码 / 手机号）后再试。`
+                )
+              }
+            }
+            continue
+          }
           if (cur !== lastText) {
             lastText = cur
             stableCount = 0

@@ -26,6 +26,8 @@ export interface ProviderCapabilities {
   videoGen?: boolean
 }
 
+export type ReasoningLevel = 'auto' | 'low' | 'medium' | 'high'
+
 export interface ChatOptions {
   /** 开启豆包“深度思考”（若页面支持） */
   deepThink?: boolean
@@ -35,6 +37,12 @@ export interface ChatOptions {
   newChat?: boolean
   /** 单次超时（毫秒），默认 180000 */
   timeoutMs?: number
+  /** 统一模型 id（doubao:<key> 或 api:<providerId>:<modelId>；不传 = 当前选中的模型） */
+  model?: string
+  /** 模型显示名（仅作提示，例如记录历史 / 豆包切换后校验） */
+  modelName?: string
+  /** 豆包账号模型的推理强度（auto 表示跟随豆包页面默认） */
+  reasoning?: ReasoningLevel
 }
 
 export type Chunk =

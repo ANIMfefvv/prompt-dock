@@ -677,7 +677,7 @@ export function registerTools(server: McpServer, rt: ToolRuntime): number {
     'optimize_image_prompt',
     {
       title: '优化图像提示词',
-      description: '把一句画面描述改写成可直接用于文生图模型的提示词（英文为主 + 精简版），走豆包文本模型。',
+      description: '把一句画面描述改写成可直接用于文生图模型的提示词（英文为主 + 精简版），走当前选中的模型。',
       inputSchema: {
         text: z.string().min(1).describe('画面描述'),
         style: z.string().optional(),
@@ -695,7 +695,7 @@ export function registerTools(server: McpServer, rt: ToolRuntime): number {
     'optimize_video_prompt',
     {
       title: '优化视频提示词',
-      description: '把视频内容描述改写成带镜头、运动、时长、风格说明的文生视频提示词（走豆包文本模型）。',
+      description: '把视频内容描述改写成带镜头、运动、时长、风格说明的文生视频提示词（走当前选中的模型）。',
       inputSchema: {
         text: z.string().min(1).describe('视频内容描述'),
         duration: z.union([z.number(), z.string()]).optional(),
@@ -711,14 +711,14 @@ export function registerTools(server: McpServer, rt: ToolRuntime): number {
 
   const imgVideoUnsupported = (tool: string, hint: string): CallToolResult =>
     errorResult(
-      `${tool} 尚未接入：v0.3.0 只提供提示词优化（${hint}），真正调用豆包生图/生视频将在 v0.5.0 接入。请先调用 ${hint} 生成提示词，再到豆包网页里手动生成。`
+      `${tool} 尚未接入：v0.3.1 只提供提示词优化（${hint}），真正调用豆包生图/生视频将在 v0.5.0 接入。请先调用 ${hint} 生成提示词，再到豆包网页里手动生成。`
     )
 
   server.registerTool(
     'generate_image',
     {
       title: '生成图片（占位）',
-      description: '【v0.3.0 占位】真正调用生图在 v0.5.0 接入；当前调用会返回明确错误，请改用 optimize_image_prompt。',
+      description: '【v0.3.1 占位】真正调用生图在 v0.5.0 接入；当前调用会返回明确错误，请改用 optimize_image_prompt。',
       inputSchema: {
         prompt: z.string().min(1),
         ratio: z.string().optional(),
@@ -732,7 +732,7 @@ export function registerTools(server: McpServer, rt: ToolRuntime): number {
     'generate_video',
     {
       title: '生成视频（占位）',
-      description: '【v0.3.0 占位】真正调用生视频在 v0.5.0 接入；当前调用会返回明确错误，请改用 optimize_video_prompt。',
+      description: '【v0.3.1 占位】真正调用生视频在 v0.5.0 接入；当前调用会返回明确错误，请改用 optimize_video_prompt。',
       inputSchema: {
         prompt: z.string().min(1),
         duration: z.union([z.number(), z.string()]).optional()
@@ -753,10 +753,13 @@ export function registerTools(server: McpServer, rt: ToolRuntime): number {
     wrap('get_status', async () => {
       const ds = await rt.doubaoStatus()
       const mcp = rt.mcpInfo()
+      const router = rt.provider as unknown as { describeActive?: () => { id: string; name: string }; getReasoning?: () => string }
       return textResult({
         app: rt.appInfo.name,
         version: rt.appInfo.version,
         provider: { id: rt.provider.id, name: rt.provider.name, capabilities: rt.provider.capabilities },
+        activeModel: router.describeActive?.() ?? null,
+        doubaoReasoning: router.getReasoning?.() ?? 'auto',
         doubao: { viewCreated: ds.viewCreated, loaded: ds.loaded, loggedIn: ds.loggedIn, loginBy: ds.loginBy },
         mcp: { running: mcp.running, port: mcp.port, url: mcp.url },
         activeJobs: rt.optimize.listActiveJobs().length,
@@ -775,22 +778,38 @@ export function registerTools(server: McpServer, rt: ToolRuntime): number {
     'list_models',
     {
       title: '列出模型',
-      description: '列出当前 provider 可用的模型。',
+      description: '列出模型中心可用的全部模型：豆包账号模型（内嵌豆包网页工作模式菜单）+ 已配置 API 服务商的模型；并标出当前选中的模型。',
       inputSchema: {}
     },
     wrap('list_models', async () => {
       const models = await rt.provider.listModels()
-      return textResult({ provider: rt.provider.id, models })
+      const router = rt.provider as unknown as {
+        getSelectedId?: () => string
+        describeActive?: () => { id: string; name: string }
+      }
+      return textResult({
+        provider: rt.provider.id,
+        selected: router.getSelectedId?.() ?? null,
+        activeModel: router.describeActive?.() ?? null,
+        models
+      })
     })
   )
 
-  const SETTING_KEYS = ['optimize.defaultMode', 'optimize.deepThink', 'optimize.webSearch', 'optimize.newChat'] as const
+  const SETTING_KEYS = [
+    'optimize.defaultMode',
+    'optimize.deepThink',
+    'optimize.webSearch',
+    'optimize.newChat',
+    'models.selected',
+    'models.doubao.reasoning'
+  ] as const
 
   server.registerTool(
     'set_setting',
     {
       title: '修改设置',
-      description: `修改一个允许通过 MCP 修改的设置项（${SETTING_KEYS.join(' / ')}）。返回全部设置。`,
+      description: `修改一个允许通过 MCP 修改的设置项（${SETTING_KEYS.join(' / ')}）。models.selected 用 list_models 返回的模型 id；models.doubao.reasoning 为 auto / low / medium / high。返回全部设置（不含 API Key）。`,
       inputSchema: {
         key: z.string().min(1),
         value: z.union([z.string(), z.boolean(), z.number()])
@@ -798,18 +817,43 @@ export function registerTools(server: McpServer, rt: ToolRuntime): number {
     },
     wrap('set_setting', (args: { key: string; value: string | boolean | number }) => {
       if (!(SETTING_KEYS as readonly string[]).includes(args.key)) {
-        return errorResult(`不允许通过 MCP 修改设置项：${args.key}（可改：${SETTING_KEYS.join(', ')}；MCP 服务配置请到软件设置页的 MCP 面板修改）`)
+        return errorResult(`不允许通过 MCP 修改设置项：${args.key}（可改：${SETTING_KEYS.join(', ')}；API Key 请到软件设置页的「模型中心」填写，MCP 服务配置请到 MCP 面板修改）`)
       }
-      if (args.key === 'optimize.defaultMode' && args.value !== 'basic-user' && args.value !== 'basic-system') {
-        return errorResult('optimize.defaultMode 只能是 basic-user 或 basic-system')
+      if (args.key === 'optimize.defaultMode') {
+        if (args.value !== 'basic-user' && args.value !== 'basic-system') return errorResult('optimize.defaultMode 只能是 basic-user 或 basic-system')
+        const prev = db.getSetting<unknown>(args.key, undefined)
+        db.setSetting(args.key, args.value)
+        rt.snapshot = { table: 'settings', op: 'update', id: args.key, before: prev === undefined ? null : { value: prev } }
+        return textResult({ ok: true, key: args.key, value: args.value, settings: db.publicSettings() })
       }
-      if (args.key !== 'optimize.defaultMode' && typeof args.value !== 'boolean') {
+      if (args.key === 'models.selected') {
+        if (typeof args.value !== 'string') return errorResult('models.selected 需要一个模型 id 字符串（doubao:<key> 或 api:<服务商>:<模型>）')
+        const prev = db.getSetting<string | null>(args.key, null)
+        const router = rt.provider as unknown as { setSelected?: (id: string) => void }
+        try {
+          router.setSelected?.(args.value)
+        } catch (e) {
+          return errorResult(e instanceof Error ? e.message : String(e))
+        }
+        rt.snapshot = { table: 'settings', op: 'update', id: args.key, before: prev === null ? null : { value: prev } }
+        return textResult({ ok: true, key: args.key, value: args.value, settings: db.publicSettings() })
+      }
+      if (args.key === 'models.doubao.reasoning') {
+        if (typeof args.value !== 'string' || !['auto', 'low', 'medium', 'high'].includes(args.value)) {
+          return errorResult('models.doubao.reasoning 只能是 auto / low / medium / high')
+        }
+        const prev = db.getSetting<unknown>(args.key, undefined)
+        db.setSetting(args.key, args.value)
+        rt.snapshot = { table: 'settings', op: 'update', id: args.key, before: prev === undefined ? null : { value: prev } }
+        return textResult({ ok: true, key: args.key, value: args.value, settings: db.publicSettings() })
+      }
+      if (typeof args.value !== 'boolean') {
         return errorResult(`${args.key} 需要一个布尔值（true / false）`)
       }
       const prev = db.getSetting<unknown>(args.key, undefined)
       db.setSetting(args.key, args.value)
       rt.snapshot = { table: 'settings', op: 'update', id: args.key, before: prev === undefined ? null : { value: prev } }
-      return textResult({ ok: true, key: args.key, value: args.value, settings: db.allSettings() })
+      return textResult({ ok: true, key: args.key, value: args.value, settings: db.publicSettings() })
     })
   )
 
@@ -834,7 +878,7 @@ export function registerTools(server: McpServer, rt: ToolRuntime): number {
         favorites: db.listFavorites(5000, 0),
         templates: db.listTemplates().filter((t) => !t.builtin),
         contexts: db.listContexts(),
-        settings: db.allSettings()
+        settings: db.publicSettings()
       }
       writeFileSync(file, JSON.stringify(payload, null, 2), 'utf8')
       return textResult({

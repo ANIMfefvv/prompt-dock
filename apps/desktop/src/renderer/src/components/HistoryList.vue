@@ -16,6 +16,17 @@ const STATUS_DOT: Record<HistoryStatus, string> = {
   cancelled: ''
 }
 
+const KIND_TEXT: Record<string, string> = {
+  optimize: '优化',
+  iterate: '迭代',
+  evaluate: '评测',
+  rewrite: '改写',
+  compare: '对比',
+  'extract-variables': '提取变量',
+  'image-prompt': '图像提示词',
+  'video-prompt': '视频提示词'
+}
+
 function titleOf(h: HistoryRow): string {
   const t = h.kind === 'iterate' ? h.feedback || h.input : h.input
   return t.replace(/\s+/g, ' ').trim().slice(0, 42) || '（空）'
@@ -55,7 +66,7 @@ function timeOf(ts: number): string {
         <div class="title">{{ titleOf(h) }}</div>
         <div class="sub">
           <span class="dot" :class="STATUS_DOT[h.status]" />
-          <span class="kind">{{ h.kind === 'iterate' ? '迭代' : '优化' }}</span>
+          <span class="kind">{{ KIND_TEXT[h.kind] ?? h.kind }}</span>
           <span class="time">{{ timeOf(h.createdAt) }}</span>
           <button class="icon-btn del" title="删除这条记录" @click.stop="emit('remove', h.id)">
             <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">

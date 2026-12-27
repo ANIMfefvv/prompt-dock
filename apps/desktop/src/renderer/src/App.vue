@@ -15,6 +15,15 @@ const status = ref<DoubaoStatus | null>(null)
 const dockOpen = ref(false)
 const dockBody = ref<HTMLElement | null>(null)
 
+// 项目 / 上下文（v0.3.1）
+const contexts = ref<ContextRow[]>([])
+const activeContextId = ref<string | null>(null)
+const projOpen = ref(false)
+const newProjName = ref('')
+const creatingProj = ref(false)
+
+const activeContext = computed<ContextRow | null>(() => contexts.value.find((c) => c.id === activeContextId.value) ?? contexts.value[0] ?? null)
+
 let statusTimer: number | null = null
 let statusBusy = false
 let offOptimize: (() => void) | null = null
@@ -25,10 +34,59 @@ function msg(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
+// ---------- 项目 / 上下文 ----------
+async function loadContexts(): Promise<void> {
+  try {
+    const s = await window.promptdock.contexts.list()
+    contexts.value = s.contexts
+    activeContextId.value = s.activeId
+    if (!s.activeId && s.contexts.length) activeContextId.value = s.contexts[0].id
+  } catch (e) {
+    console.error('[contexts]', msg(e))
+  }
+}
+
+async function switchContext(id: string): Promise<void> {
+  if (id === activeContextId.value) {
+    projOpen.value = false
+    return
+  }
+  try {
+    const s = await window.promptdock.contexts.switch(id)
+    contexts.value = s.contexts
+    activeContextId.value = s.activeId
+    activeId.value = null
+    projOpen.value = false
+    await refreshHistory()
+  } catch (e) {
+    console.error('[contexts switch]', msg(e))
+  }
+}
+
+async function createProject(): Promise<void> {
+  const name = newProjName.value.trim()
+  if (!name || creatingProj.value) return
+  creatingProj.value = true
+  try {
+    const s = await window.promptdock.contexts.create(name)
+    contexts.value = s.contexts
+    activeContextId.value = s.activeId
+    activeId.value = null
+    newProjName.value = ''
+    projOpen.value = false
+    await refreshHistory()
+  } catch (e) {
+    window.alert(msg(e))
+  } finally {
+    creatingProj.value = false
+  }
+}
+
 // ---------- 历史 ----------
 async function refreshHistory(): Promise<void> {
   try {
-    history.value = await window.promptdock.history.list({ limit: 100 })
+    const cid = activeContextId.value
+    history.value = await window.promptdock.history.list(cid ? { limit: 100, contextId: cid } : { limit: 100 })
   } catch (e) {
     console.error('[history]', msg(e))
   }
@@ -172,6 +230,7 @@ onMounted(async () => {
     settings.value = {}
   }
   settingsReady.value = true
+  await loadContexts()
   await refreshHistory()
   await refreshStatus()
 
@@ -244,13 +303,53 @@ watch(dockOpen, async (open) => {
           <span class="dot" :class="statusChip.cls" />
           <span class="status-text">{{ statusChip.text }}</span>
         </button>
-        <span class="ver">v{{ info?.version ?? '0.3.0' }}</span>
+        <span class="ver">v{{ info?.version ?? '0.3.1' }}</span>
       </div>
     </header>
 
     <main class="main-area">
       <div class="content">
         <aside v-if="tab === 'workbench'" class="sidebar">
+          <!-- 项目 / 上下文切换（v0.3.1） -->
+          <div class="proj">
+            <button class="proj-btn" :class="{ open: projOpen }" title="切换或新建项目：每个项目有自己的历史记录，模板与收藏共用" @click="projOpen = !projOpen">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+              </svg>
+              <span class="proj-name">{{ activeContext?.name ?? '默认项目' }}</span>
+              <svg class="proj-chev" :class="{ open: projOpen }" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+            <div v-if="projOpen" class="proj-panel">
+              <div class="proj-label">切换项目</div>
+              <button
+                v-for="c in contexts"
+                :key="c.id"
+                class="proj-item"
+                :class="{ sel: c.id === (activeContext?.id ?? '') }"
+                @click="switchContext(c.id)"
+              >
+                <span class="proj-item-name">{{ c.name }}</span>
+                <svg v-if="c.id === (activeContext?.id ?? '')" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+              </button>
+              <div class="proj-label new-label">新建项目</div>
+              <div class="proj-new">
+                <input
+                  v-model="newProjName"
+                  class="proj-input"
+                  placeholder="如：周报 / 论文 / 小红书文案"
+                  maxlength="40"
+                  @keydown.enter="createProject"
+                />
+                <button class="btn btn-primary btn-sm" :disabled="!newProjName.trim() || creatingProj" @click="createProject">创建</button>
+              </div>
+              <div class="proj-note">历史记录按项目分开；模板库与收藏是共用的。</div>
+            </div>
+          </div>
+
           <div class="side-head">
             <span class="side-title">历史记录</span>
             <span v-if="history.length" class="side-count">{{ history.length }}</span>
@@ -265,6 +364,8 @@ watch(dockOpen, async (open) => {
             :settings="settings"
             @changed="scheduleHistoryRefresh"
             @settings-changed="onSettingChanged"
+            @open-settings="tab = 'settings'"
+            @open-dock="openDock"
           />
           <SettingsView
             v-else-if="tab === 'settings'"
@@ -273,6 +374,7 @@ watch(dockOpen, async (open) => {
             :settings="settings"
             @refresh-status="refreshStatus"
             @settings-changed="onSettingChanged"
+            @open-dock="openDock"
           />
         </section>
       </div>
@@ -447,6 +549,129 @@ watch(dockOpen, async (open) => {
   align-items: center;
   justify-content: space-between;
   padding: 0 4px 10px;
+}
+
+/* ---------- 项目 / 上下文 ---------- */
+.proj {
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+.proj-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.proj-btn:hover,
+.proj-btn.open {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.proj-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.proj-chev {
+  color: var(--text-tertiary);
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+.proj-chev.open {
+  transform: rotate(180deg);
+}
+.proj-panel {
+  margin-top: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.proj-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  padding: 2px 6px 4px;
+  letter-spacing: 0.02em;
+}
+.proj-label.new-label {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--separator);
+}
+.proj-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+.proj-item:hover {
+  background: var(--bg-hover);
+}
+.proj-item.sel {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.proj-item-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.proj-new {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.proj-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  background: var(--bg-field);
+  color: var(--text);
+  padding: 0 9px;
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+  user-select: text;
+}
+.proj-input:focus {
+  border-color: var(--accent);
+  background: var(--bg-elev);
+}
+.proj-note {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  line-height: 1.5;
+  padding: 6px 4px 0;
 }
 .side-title {
   font-size: 12px;

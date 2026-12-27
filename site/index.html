@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <meta
       name="description"
-      content="PromptDock 是一个本地桌面 Prompt 工作台：用豆包登录态做模型优化提示词（免 API Key），同时通过本地 MCP 服务把 30 个工具交给豆包或任意 MCP 客户端。"
+      content="PromptDock 是一个本地桌面 Prompt 工作台：直接用豆包账号里的 21 个模型（消耗个人额度，免 API Key），也能接入 24 家 API 服务商；同时通过本地 MCP 服务把 30 个工具交给豆包或任意 MCP 客户端。"
     />
     <title>PromptDock 提示坞 — 与豆包双向互通的 Prompt 工作台</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230071e3'/%3E%3Cpath d='M8 10l6 6-6 6M16 22h8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
@@ -40,13 +40,13 @@
       <!-- Hero -->
       <section class="hero">
         <div class="wrap">
-          <p class="eyebrow" data-i18n="hero.eyebrow">v0.3.0 · P2 双向 MCP</p>
+          <p class="eyebrow" data-i18n="hero.eyebrow">v0.3.1 · P2.1 模型中心</p>
           <h1 data-i18n="hero.title" data-i18n-html>把豆包登录态，<br />变成你的 Prompt 工作台。</h1>
           <p class="sub" data-i18n="hero.sub">
-            PromptDock 是一个本地桌面应用：用豆包网页登录态做模型优化提示词，同时把 30 个工具通过本地 MCP 交给豆包或任意 MCP 客户端。免 API Key，数据只在本机。
+            PromptDock 是一个本地桌面应用：直接用豆包账号里的 21 个模型优化提示词（消耗个人额度，免 API Key），也能接入 24 家 API 服务商；同时把 30 个工具通过本地 MCP 交给豆包或任意 MCP 客户端。数据只在本机。
           </p>
           <div class="cta">
-            <a class="btn btn-primary" href="https://github.com/ANIMfefvv/prompt-dock/releases/latest" data-i18n="hero.cta1">下载 v0.3.0</a>
+            <a class="btn btn-primary" href="https://github.com/ANIMfefvv/prompt-dock/releases/latest" data-i18n="hero.cta1">下载 v0.3.1</a>
             <a class="btn btn-ghost" href="#mcp" data-i18n="hero.cta2">了解 MCP 接入 ›</a>
           </div>
           <p class="fine" data-i18n="hero.fine">Windows 10/11 x64 · 安装向导 + 免安装 zip · AGPL-3.0-only</p>
@@ -55,10 +55,10 @@
       <section class="hero-shot-block">
         <div class="wrap">
           <figure class="shot" style="margin-top: 0">
-            <img src="./assets/workbench.png" alt="PromptDock v0.3.0 工作台界面截图" data-i18n="hero.alt" data-i18n-attr="alt" width="2080" height="1240" />
+            <img src="./assets/workbench.png" alt="PromptDock v0.3.1 工作台界面截图" data-i18n="hero.alt" data-i18n-attr="alt" width="2040" height="1323" />
           </figure>
           <p class="caption" data-i18n="hero.cap">
-            工作台：左侧历史记录，中间输入提示词，右侧是豆包优化后的结果（浅色为主，跟随系统切换深色）
+            工作台：8 个常用功能入口、示例提示词、模板库与收藏面板；输入框底部的模型条一键切换豆包账号模型或 API 模型
           </p>
         </div>
       </section>
@@ -70,10 +70,10 @@
           <h2 data-i18n="bidir.title">一个应用，两个方向。</h2>
           <div class="duo">
             <article class="duo-card">
-              <span class="tag" data-i18n="b1.tag">豆包 → 你的模型</span>
-              <h3 data-i18n="b1.title">用豆包的登录态，当模型后端。</h3>
+              <span class="tag" data-i18n="b1.tag">豆包账号 → 你的模型</span>
+              <h3 data-i18n="b1.title">用豆包账号里的模型，当模型后端。</h3>
               <p data-i18n="b1.desc">
-                点一下右上角状态胶囊，底部内嵌豆包网页，登录一次长期复用；游客态也能对话。选好「用户提示词 / 系统提示词」再点「开始优化」（Ctrl / ⌘ + Enter），结果流式回填；不满意就写一句修改意见继续迭代，历史按版本链保存。
+                点右上角状态胶囊，底部内嵌豆包网页，登录一次长期复用。工作台的模型条可直接选豆包账号里的 21 个模型（自动 / 豆包 / DeepSeek / Kimi / Qwen / GLM / MiniMax / MiMo / Step）与推理强度，消耗的是你自己的豆包个人账号额度；也可以接入任意 API 服务商。结果流式回填，不满意就写一句修改意见继续迭代。
               </p>
             </article>
             <article class="duo-card">
@@ -87,51 +87,61 @@
         </div>
       </section>
 
-      <!-- v0.3.0 新变化 -->
+      <!-- v0.3.1 新变化 -->
       <section class="block alt">
         <div class="wrap">
-          <p class="kicker" data-i18n="new.kicker">v0.3.0 新变化</p>
-          <h2 data-i18n="new.title">为 v0.3.0 重做的每一处。</h2>
+          <p class="kicker" data-i18n="new.kicker">v0.3.1 新变化</p>
+          <h2 data-i18n="new.title">为 v0.3.1 补齐的每一处。</h2>
           <div class="tiles">
             <article class="tile">
               <div class="ico" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M4 8h15M15 4l4 4-4 4" />
-                  <path d="M20 16H5M9 12l-4 4 4 4" />
+                  <path d="M12 3l2 5.6L19.5 11 14 13.4 12 19l-2-5.6L4.5 11 10 8.6 12 3z" />
+                  <path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8L19 17z" />
                 </svg>
               </div>
-              <h3 data-i18n="t1.title">双向 MCP 落地</h3>
-              <p data-i18n="t1.desc">http://127.0.0.1:18765/mcp · 30 个工具 + 2 个资源 + 20 个内置 Prompt；只监听本机，每次请求校验 Host 与 Bearer 令牌。</p>
+              <h3 data-i18n="t1.title">模型中心 · 豆包账号</h3>
+              <p data-i18n="t1.desc">输入框底部的模型条直接选豆包账号里的 21 个模型（带倍率 / 限时标签），还能调推理强度（自动 / 低 / 中 / 高）—— 消耗你自己的豆包个人账号额度，免 API Key。</p>
             </article>
             <article class="tile">
               <div class="ico" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="4" width="18" height="16" rx="3" />
-                  <path d="M3 9h18M7 6.6h.01M9.6 6.6h.01M12.2 6.6h.01" />
+                  <path d="M8 7l-5 5 5 5M16 7l5 5-5 5" />
                 </svg>
               </div>
-              <h3 data-i18n="t2.title">Apple 风界面</h3>
-              <p data-i18n="t2.desc">无边框标题栏、分段控件、iOS 风开关、分组卡片；浅色为主，跟随系统自动切深色；重做工作台、历史、设置，新增 MCP 面板。</p>
+              <h3 data-i18n="t2.title">24 家 API 服务商随便接</h3>
+              <p data-i18n="t2.desc">国内 12 家、海外 10 家、本地 Ollama 与自定义 OpenAI 兼容接口：填 Key → 保存并拉取模型 → 测试连通 → 在模型条里直接用。Key 用系统加密（Windows DPAPI）存在本机。</p>
             </article>
             <article class="tile">
               <div class="ico" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" />
-                  <path d="M9 12l2.2 2.2L15.2 10" />
+                  <rect x="3" y="3" width="8" height="8" rx="2" />
+                  <rect x="13" y="3" width="8" height="8" rx="2" />
+                  <rect x="3" y="13" width="8" height="8" rx="2" />
+                  <rect x="13" y="13" width="8" height="8" rx="2" />
                 </svg>
               </div>
-              <h3 data-i18n="t3.title">审计与回滚</h3>
-              <p data-i18n="t3.desc">每次 MCP 调用都记入调用日志；收藏 / 模板 / 上下文 / 设置的写操作带快照，在日志里一键回滚。</p>
+              <h3 data-i18n="t3.title">首页不再空</h3>
+              <p data-i18n="t3.desc">8 个常用功能入口一眼看懂能做什么：优化提示词、系统提示词、迭代优化、评测打分、对比两版、提取变量、图像提示词、视频提示词 —— 点一下就开始。</p>
             </article>
             <article class="tile">
               <div class="ico" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="4" y="4" width="16" height="16" rx="3" />
-                  <path d="M9 9l-2 3 2 3M15 9l2 3-2 3M13.2 8l-2.4 8" />
+                  <path d="M4 5h16v14H4z" />
+                  <path d="M4 10h16M10 10v9" />
                 </svg>
               </div>
-              <h3 data-i18n="t4.title">模板与变量</h3>
-              <p data-i18n="t4.desc">20 个原创内置模板（内置不可改删），支持 {{变量}} 占位与中文变量名；还能让豆包帮你提取变量、生成一组协调的变量值。</p>
+              <h3 data-i18n="t4.title">模板库与收藏</h3>
+              <p data-i18n="t4.desc">20 个原创内置模板 + 「我的收藏」面板就在工作台下方，点一张卡片即填入输入框；模板的 {{变量}} 用弹窗填写；结果区一键「收藏」「存为模板」。</p>
+            </article>
+            <article class="tile">
+              <div class="ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+                </svg>
+              </div>
+              <h3 data-i18n="t5.title">项目（上下文）切换</h3>
+              <p data-i18n="t5.desc">侧边栏顶部可新建与切换项目，历史记录按项目隔离；旧历史自动归入默认项目，打开就能用。</p>
             </article>
             <article class="tile">
               <div class="ico" aria-hidden="true">
@@ -140,18 +150,8 @@
                   <path d="M4 8l8 4 8-4M12 12v8" />
                 </svg>
               </div>
-              <h3 data-i18n="t5.title">两种下载形态</h3>
-              <p data-i18n="t5.desc">PromptDock-Setup-0.3.0-win-x64.exe 安装向导，或 PromptDock-0.3.0-win-x64.zip 免安装绿色版，解压即用。</p>
-            </article>
-            <article class="tile">
-              <div class="ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M6 3h9l4 4v14H6z" />
-                  <path d="M9 12h7M9 16h7M9 8h3" />
-                </svg>
-              </div>
-              <h3 data-i18n="t6.title">发布说明自动化</h3>
-              <p data-i18n="t6.desc">Release 正文从 CHANGELOG 自动生成：双语 Highlights / Changes / Fixes + Commits 列表 + Full Changelog 对比链接，标题统一 PromptDock: vX.Y.Z。</p>
+              <h3 data-i18n="t6.title">两种下载形态</h3>
+              <p data-i18n="t6.desc">PromptDock-Setup-0.3.1-win-x64.exe 安装向导，或 PromptDock-0.3.1-win-x64.zip 免安装绿色版，解压即用。</p>
             </article>
           </div>
         </div>
@@ -253,16 +253,24 @@
           <h2 data-i18n="gallery.title">实拍界面。</h2>
           <div class="gallery">
             <figure>
-              <div class="shot"><img src="./assets/settings.png" alt="PromptDock 设置页" width="2080" height="1240" loading="lazy" /></div>
-              <figcaption data-i18n="g1.cap">设置：模型后端 / 豆包网页驱动（含驱动自检）/ MCP 服务</figcaption>
+              <div class="shot"><img src="./assets/model-bar.png" alt="PromptDock 模型条：豆包账号 21 个模型 + API 模型" width="2040" height="1323" loading="lazy" /></div>
+              <figcaption data-i18n="g1.cap">模型条：豆包账号 21 个模型（自动 / 豆包 / DeepSeek / Kimi / Qwen / GLM / MiniMax / MiMo / Step，带倍率标签）+ 推理强度 + 你接入的 API 模型</figcaption>
+            </figure>
+            <figure>
+              <div class="shot"><img src="./assets/model-center.png" alt="PromptDock 模型中心：24 家 API 服务商预设" width="2040" height="1323" loading="lazy" /></div>
+              <figcaption data-i18n="g2.cap">模型中心：豆包账号（登录状态 / 当前模型 / 推理强度 / 21 个模型）+ 24 家 API 服务商（全部 / 国内 / 海外 / 本地 · 自定义）</figcaption>
+            </figure>
+            <figure class="wide">
+              <div class="shot"><img src="./assets/settings.png" alt="PromptDock 设置页：模型中心" width="2040" height="1323" loading="lazy" /></div>
+              <figcaption data-i18n="g3.cap">设置 → 模型中心：豆包账号与推理强度、API 模型接入，全都在这一个页面里</figcaption>
             </figure>
             <figure>
               <div class="shot"><img src="./assets/mcp.png" alt="PromptDock MCP 服务面板" width="2080" height="1240" loading="lazy" /></div>
-              <figcaption data-i18n="g2.cap">MCP 服务：开关、接入地址、端口、访问令牌、可一键复制的客户端配置</figcaption>
+              <figcaption data-i18n="g4.cap">MCP 服务：开关、接入地址、端口、访问令牌、可一键复制的客户端配置</figcaption>
             </figure>
-            <figure class="wide">
+            <figure>
               <div class="shot"><img src="./assets/mcp-audit.png" alt="PromptDock MCP 调用日志" width="2080" height="1240" loading="lazy" /></div>
-              <figcaption data-i18n="g3.cap">调用日志：每次 MCP 调用都记录，写操作可一键回滚</figcaption>
+              <figcaption data-i18n="g5.cap">调用日志：每次 MCP 调用都记录，写操作可一键回滚</figcaption>
             </figure>
           </div>
         </div>
@@ -277,16 +285,16 @@
             <article class="dl-card">
               <span class="badge" data-i18n="dl.setup.badge">推荐</span>
               <h3 data-i18n="dl.setup.title">安装向导</h3>
-              <div class="file">PromptDock-Setup-0.3.0-win-x64.exe</div>
+              <div class="file">PromptDock-Setup-0.3.1-win-x64.exe</div>
               <p data-i18n="dl.setup.desc">双击安装：可选安装目录，自动创建桌面与开始菜单快捷方式，可在系统「应用和功能」里卸载。</p>
-              <a class="btn btn-primary" href="https://github.com/ANIMfefvv/prompt-dock/releases/latest/download/PromptDock-Setup-0.3.0-win-x64.exe" data-i18n="dl.setup.btn">下载安装包（.exe）</a>
+              <a class="btn btn-primary" href="https://github.com/ANIMfefvv/prompt-dock/releases/latest/download/PromptDock-Setup-0.3.1-win-x64.exe" data-i18n="dl.setup.btn">下载安装包（.exe）</a>
             </article>
             <article class="dl-card">
               <span class="badge" data-i18n="dl.zip.badge">免安装</span>
               <h3 data-i18n="dl.zip.title">绿色便携版</h3>
-              <div class="file">PromptDock-0.3.0-win-x64.zip</div>
+              <div class="file">PromptDock-0.3.1-win-x64.zip</div>
               <p data-i18n="dl.zip.desc">解压到任意目录，双击 PromptDock.exe 即可运行；数据同样保存在 %APPDATA%\promptdock。</p>
-              <a class="btn btn-primary" href="https://github.com/ANIMfefvv/prompt-dock/releases/latest/download/PromptDock-0.3.0-win-x64.zip" data-i18n="dl.zip.btn">下载 zip</a>
+              <a class="btn btn-primary" href="https://github.com/ANIMfefvv/prompt-dock/releases/latest/download/PromptDock-0.3.1-win-x64.zip" data-i18n="dl.zip.btn">下载 zip</a>
             </article>
           </div>
           <p class="dl-note" data-i18n="dl.note">
@@ -307,9 +315,14 @@
               <span data-i18n="road.h3">内容</span>
             </div>
             <div class="road-row now">
+              <span class="v">v0.3.1</span>
+              <span class="s">P2.1 模型中心</span>
+              <span class="c" data-i18n="road.r0c">模型条 + 模型中心：豆包账号 21 个模型、24 家 API 服务商、8 个常用功能入口、模板与收藏面板、项目切换（当前）</span>
+            </div>
+            <div class="road-row">
               <span class="v">v0.3.0</span>
               <span class="s">P2 双向 MCP</span>
-              <span class="c" data-i18n="road.r1c">本地 MCP 服务（30 工具）+ Apple 风界面 + 双产物 + 官网 + 发布说明自动化（当前）</span>
+              <span class="c" data-i18n="road.r1c">本地 MCP 服务（30 工具）+ Apple 风界面 + 双产物 + 官网 + 发布说明自动化</span>
             </div>
             <div class="road-row">
               <span class="v">v0.4.0</span>

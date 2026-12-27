@@ -1,8 +1,9 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { AuditRow, HistoryRow } from '../main/db'
+import type { AuditRow, ContextRow, FavoriteRow, HistoryRow, TemplateRow } from '../main/db'
 import type { DoubaoStatus, SelfCheckItem } from '../main/doubao/driver'
-import type { JobEvent } from '../main/optimize-service'
+import type { JobEvent, TaskKind } from '../main/optimize-service'
 import type { McpStatus, RollbackResult } from '../main/mcp/server'
+import type { ApiModelOption, DoubaoModelView, ModelsOverview, ProviderView, TestResult } from '../main/providers/router'
 
 export interface AppInfo {
   name: string
@@ -32,6 +33,7 @@ export interface RunRequest {
   deepThink?: boolean
   webSearch?: boolean
   newChat?: boolean
+  model?: string
 }
 
 export interface IterateRequest {
@@ -42,9 +44,47 @@ export interface IterateRequest {
   deepThink?: boolean
   webSearch?: boolean
   newChat?: boolean
+  model?: string
 }
 
-export type { AuditRow, HistoryRow, McpStatus, RollbackResult }
+export interface TaskRequest {
+  kind: TaskKind
+  text: string
+  feedback?: string
+  mode: 'basic-system' | 'basic-user'
+  deepThink?: boolean
+  webSearch?: boolean
+  newChat?: boolean
+  model?: string
+}
+
+export interface ContextsState {
+  activeId: string | null
+  contexts: ContextRow[]
+}
+
+export interface FetchModelsResult {
+  models: string[]
+  available: string[]
+  live: boolean
+  note: string
+  overview: ModelsOverview
+}
+
+export type {
+  ApiModelOption,
+  AuditRow,
+  ContextRow,
+  DoubaoModelView,
+  FavoriteRow,
+  HistoryRow,
+  McpStatus,
+  ModelsOverview,
+  ProviderView,
+  RollbackResult,
+  TemplateRow,
+  TestResult
+}
 
 const invoke = <T>(channel: string, ...args: unknown[]): Promise<T> =>
   ipcRenderer.invoke(channel, ...args) as Promise<T>
@@ -74,6 +114,7 @@ const api = {
   optimize: {
     run: (req: RunRequest): Promise<{ jobId: string; historyId: string }> => invoke('optimize:run', req),
     iterate: (req: IterateRequest): Promise<{ jobId: string; historyId: string }> => invoke('optimize:iterate', req),
+    task: (req: TaskRequest): Promise<{ jobId: string; historyId: string }> => invoke('optimize:task', req),
     cancel: (jobId: string): Promise<boolean> => invoke('optimize:cancel', jobId),
     onEvent: (cb: (ev: JobEvent) => void): (() => void) => {
       const listener = (_e: IpcRendererEvent, ev: JobEvent): void => cb(ev)
@@ -92,6 +133,44 @@ const api = {
   settings: {
     getAll: (): Promise<Record<string, unknown>> => invoke('settings:get'),
     set: (key: string, value: unknown): Promise<Record<string, unknown>> => invoke('settings:set', key, value)
+  },
+
+  models: {
+    overview: (): Promise<ModelsOverview> => invoke('models:overview'),
+    select: (id: string): Promise<ModelsOverview> => invoke('models:select', id),
+    setReasoning: (level: 'auto' | 'low' | 'medium' | 'high'): Promise<ModelsOverview> => invoke('models:set-reasoning', level),
+    refreshDoubao: (): Promise<ModelsOverview> => invoke('models:refresh-doubao')
+  },
+
+  providers: {
+    save: (
+      id: string,
+      patch: { apiKey?: string; baseUrl?: string; models?: string[]; clearKey?: boolean }
+    ): Promise<ModelsOverview> => invoke('providers:save', id, patch),
+    remove: (id: string): Promise<ModelsOverview> => invoke('providers:remove', id),
+    fetchModels: (id: string, replace?: boolean): Promise<FetchModelsResult> =>
+      invoke('providers:fetch-models', id, replace === true),
+    test: (id: string): Promise<TestResult> => invoke('providers:test', id)
+  },
+
+  contexts: {
+    list: (): Promise<ContextsState> => invoke('contexts:list'),
+    create: (name: string): Promise<ContextsState> => invoke('contexts:create', name),
+    switch: (id: string): Promise<ContextsState> => invoke('contexts:switch', id)
+  },
+
+  templates: {
+    list: (): Promise<TemplateRow[]> => invoke('templates:list'),
+    save: (t: { name: string; content: string; mode?: string; category?: string; description?: string }): Promise<TemplateRow> =>
+      invoke('templates:save', t),
+    delete: (id: string): Promise<{ ok: boolean; reason?: string }> => invoke('templates:delete', id)
+  },
+
+  favorites: {
+    list: (opts?: { search?: string; limit?: number }): Promise<FavoriteRow[]> => invoke('favorites:list', opts),
+    add: (f: { title?: string; content: string; mode?: string; category?: string; tags?: string[] }): Promise<FavoriteRow> =>
+      invoke('favorites:add', f),
+    delete: (id: string): Promise<boolean> => invoke('favorites:delete', id)
   },
 
   mcp: {

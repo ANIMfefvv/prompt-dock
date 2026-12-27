@@ -10,7 +10,7 @@ const DEFAULT_TIMEOUT_MS = 180_000
  */
 export class DoubaoWebProvider implements LlmProvider {
   readonly id = 'doubao-web'
-  readonly name = '豆包网页版（登录态，免 Key）'
+  readonly name = '豆包账号（内嵌豆包网页 · 登录态 · 消耗账号额度）'
   readonly capabilities: ProviderCapabilities = {
     text: true,
     stream: true,
@@ -49,6 +49,11 @@ export class DoubaoWebProvider implements LlmProvider {
       w?.()
     }
 
+    // 统一模型 id：doubao:<key> → 工作模式模型菜单里的 data-selector-key（无 key 的项是 ~名称）
+    // 「~自动」= 默认的 自动（小额免费）：不切工作模式、不点模型菜单，行为和 v0.3.0 完全一致（页面当前是什么就用什么）。
+    const rawKey = typeof opts.model === 'string' && opts.model.startsWith('doubao:') ? opts.model.slice('doubao:'.length) : undefined
+    const modelKey = rawKey && rawKey !== '~自动' ? rawKey : undefined
+
     this.driver.setActiveAbort(() => ac.abort())
     const task = this.driver
       .send(flat, {
@@ -57,6 +62,9 @@ export class DoubaoWebProvider implements LlmProvider {
         webSearch: opts.webSearch,
         timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         signal: ac.signal,
+        modelKey,
+        modelName: opts.modelName,
+        reasoning: opts.reasoning,
         onStatus: (s) => push({ type: 'status', status: s }),
         onUpdate: (full) => {
           if (full.startsWith(emitted)) {

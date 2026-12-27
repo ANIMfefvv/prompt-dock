@@ -4,6 +4,43 @@
 
 > 从 v0.3.0 起，每个版本的正文由 `Highlights` / `Changes` / `Fixes` 三个英文小节组成，**每条一行中文 + 一行英文**；GitHub Release 正文由 `scripts/release-notes.mjs` 从本文件自动生成（再追加 `Commits` 与 `Full Changelog`）。改 Release 文案只改这里。
 
+## [0.3.1] - 2026-12-27
+
+**阶段：P2.1 模型中心**（模型条 + 模型中心：豆包账号内 21 个模型 + 24 家 API 服务商预设与自定义接口；首页功能入口 / 模板与收藏 / 示例 / 项目切换）
+
+### Highlights
+
+- **模型中心**：工作台输入框下方新增模型条，可直接选用豆包账号里的 21 个模型（自动 / 豆包 2.2 Turbo / DeepSeek V4.1 Flash / 豆包 2.1 Lite & Pro / Kimi K3.2 & K3.1 / Qwen 4 & 3.8 / GLM 5.4 & 5.3 / MiniMax M4 / MiMo V2.6 / Step 5 等，带倍率与状态标签）以及推理强度（自动 / 低 / 中 / 高），走你自己的豆包账号额度，不需要 API Key。
+  New model center: a model bar under the prompt box lets you pick any of the 21 models in your Doubao account (Auto / Doubao 2.2 Turbo / DeepSeek V4.1 Flash / Doubao 2.1 Lite & Pro / Kimi K3.2 & K3.1 / Qwen 4 & 3.8 / GLM 5.4 & 5.3 / MiniMax M4 / MiMo V2.6 / Step 5, with multiplier and status labels) plus reasoning effort (Auto / Low / Medium / High), drawing on your own Doubao account quota — no API key required.
+- **任意 API 服务商**：模型中心内置 24 家预设 —— 国内 12（火山方舟 / DeepSeek / 月之暗面 / 通义千问 / 智谱 / MiniMax / 百度千帆 / 讯飞星火 / 腾讯混元 / 阶跃星辰 / 硅基流动 / 魔搭）、海外 10（OpenAI / Anthropic / Gemini / xAI / Mistral / Groq / OpenRouter / Together / Azure OpenAI / GitHub Models）、本地 2（Ollama / 自定义 OpenAI 兼容接口）；填上 Key 即可「保存并拉取」模型列表、测试连通并选用。
+  Any API provider: 24 built-in presets — 12 in China (Ark / DeepSeek / Moonshot / Qwen / Zhipu / MiniMax / Qianfan / Spark / Hunyuan / StepFun / SiliconFlow / ModelScope), 10 global (OpenAI / Anthropic / Gemini / xAI / Mistral / Groq / OpenRouter / Together / Azure OpenAI / GitHub Models) and 2 local (Ollama / custom OpenAI-compatible endpoint); paste a key to save-and-fetch models, test connectivity and pick a model.
+- **首页不再空**：工作台顶部新增 8 个常用功能入口（优化提示词 / 系统提示词 / 迭代优化 / 评测打分 / 对比两版 / 提取变量 / 图像提示词 / 视频提示词），并有示例提示词、模板库（20 个内置）与「我的收藏」面板、模板变量填写弹窗；结果区支持一键「收藏」「存为模板」。
+  A workbench that shows what it can do: 8 one-click entries on top (optimize / system prompt / iterate / evaluate / compare / extract variables / image prompt / video prompt), example chips, a template library (20 built-in) and a Favorites panel, a variable-fill dialog, and one-click Favorite / Save-as-template on results.
+- **项目（上下文）切换**：侧边栏顶部可新建、切换项目，历史记录按项目隔离，旧历史自动归入默认项目。
+  Projects: create and switch projects from the top of the sidebar; history is scoped per project and existing records are migrated into the default project.
+
+### Changes
+
+- 模型路由统一层：界面与 MCP 30 个工具共用同一套模型选择（`doubao:<模型>` 或 `api:<服务商>:<模型>`），`list_models` 可看到全部豆包账号模型与已接入的 API 模型。
+  Unified model router: the UI and all 30 MCP tools share the same model selection (`doubao:<model>` or `api:<provider>:<model>`); `list_models` reports every Doubao account model plus connected API models.
+- 豆包网页驱动：模型菜单的点击改用 CDP 输入事件（`Input.dispatchMouseEvent` / `dispatchKeyEvent`），读取列表与切换模型前自动展开豆包面板让页面可见；`~自动` 不触碰模型菜单，行为与 v0.3.0 一致。
+  Doubao web driver: model-menu clicks now use CDP input events; the Doubao panel is opened before reading or switching models so the page is visible; `~Auto` never touches the model menu and behaves exactly like v0.3.0.
+- 数据层：新增 API 服务商配置存储（Key 用 Electron `safeStorage` 系统加密，Windows 下为 DPAPI，界面只显示后 4 位）与「模型选择 / 推理强度」持久化；数据库迁移顺序修正，旧历史记录回填默认项目。
+  Data layer: new per-provider API configuration storage (keys encrypted with Electron `safeStorage` — DPAPI on Windows — and only the last 4 characters shown) and persisted model selection + reasoning effort; fixed migration order and back-filled the default project on legacy history rows.
+- 界面：模型中心、模型条、功能入口、模板与收藏面板、变量弹窗全部沿用同一套设计变量，浅色 / 深色自动适配。
+  UI: the model center, model bar, quick entries, template/favorites panel and variable dialog all use the shared design tokens and adapt to light / dark automatically.
+- 文档与官网更新到 v0.3.1：新增「模型中心」版块与新截图，下载文件名切换为 `PromptDock-Setup-0.3.1-win-x64.exe` / `PromptDock-0.3.1-win-x64.zip`。
+  Docs and landing site updated to v0.3.1: a new “Model Center” section and screenshots, with download names switched to `PromptDock-Setup-0.3.1-win-x64.exe` / `PromptDock-0.3.1-win-x64.zip`.
+
+### Fixes
+
+- 修复 `optimize:task` 等 IPC 返回不可克隆对象导致的 `An object could not be cloned` 报错。
+  Fixed `An object could not be cloned` errors from `optimize:task` / `optimize:run` IPC calls returning a non-cloneable job object.
+- 修复旧历史记录在项目过滤下消失的问题。
+  Fixed legacy history entries disappearing when filtering by project.
+- 游客态（未登录）发消息或选具体豆包模型时，约 10 秒内给出明确的登录提示，不再干等到 180 秒超时。
+  In guest mode (not signed in), sending a message or picking a specific Doubao model now fails fast with a clear “please sign in” hint instead of hanging until the 180-second timeout.
+
 ## [0.3.0] - 2026-12-27
 
 **阶段：P2 双向 MCP**（本地 MCP 服务 30 个工具 + Apple 风界面重设计 + 安装向导与免安装 zip 双产物 + 双语官网 + 发布说明自动化）

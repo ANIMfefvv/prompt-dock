@@ -1,11 +1,12 @@
 import { app, BrowserWindow, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent, type Rectangle } from 'electron'
 import { join } from 'node:path'
-import { OPTIMIZE_MODES, type OptimizeMode } from '@promptdock/core'
+import { OPTIMIZE_MODES, type OptimizeMode, type ReasoningLevel } from '@promptdock/core'
 import { AppDb } from './db'
 import { dbPath, ensureDataDir, selectorsPath } from './paths'
 import { DoubaoWebDriver } from './doubao/driver'
 import { DoubaoWebProvider } from './providers/doubao-web'
-import { OptimizeService, type JobEvent } from './optimize-service'
+import { ModelRouter } from './providers/router'
+import { OptimizeService, type JobEvent, type TaskKind } from './optimize-service'
 import { McpService } from './mcp/server'
 
 const APP_NAME = 'PromptDock'
@@ -17,6 +18,7 @@ app.setPath('userData', join(app.getPath('appData'), 'promptdock'))
 let mainWindow: BrowserWindow | null = null
 let db: AppDb | null = null
 let driver: DoubaoWebDriver | null = null
+let router: ModelRouter | null = null
 let service: OptimizeService | null = null
 let mcp: McpService | null = null
 
@@ -113,6 +115,26 @@ interface OptReq {
   deepThink?: unknown
   webSearch?: unknown
   newChat?: unknown
+  model?: unknown
+}
+
+const TASK_KINDS: TaskKind[] = [
+  'optimize',
+  'iterate',
+  'evaluate',
+  'rewrite',
+  'compare',
+  'extract-variables',
+  'image-prompt',
+  'video-prompt'
+]
+
+function parseModelId(v: unknown): string | undefined {
+  return typeof v === 'string' && /^(doubao|api):/.test(v) ? v : undefined
+}
+
+function parseTaskKind(v: unknown): TaskKind {
+  return typeof v === 'string' && (TASK_KINDS as string[]).includes(v) ? (v as TaskKind) : 'optimize'
 }
 
 function parseMode(v: unknown, fallback: OptimizeMode = 'basic-user'): OptimizeMode {
@@ -137,8 +159,8 @@ function registerIpcHandlers(): void {
   handle('app:get-info', () => ({
     name: APP_NAME,
     version: app.getVersion(),
-    phase: 'P2',
-    phaseLabel: '双向 MCP',
+    phase: 'P2.1',
+    phaseLabel: '模型中心',
     electron: process.versions.electron,
     chromium: process.versions.chrome,
     node: process.versions.node,
@@ -176,18 +198,27 @@ function registerIpcHandlers(): void {
   handle('doubao:self-check', () => drv.selfCheck())
 
   // ----- 优化 / 迭代 -----
+  // 只把 {jobId, historyId} 还给渲染层：StartedJob 里的 done Promise 不能被 IPC 结构化克隆
+  const startResult = (r: { jobId: string; historyId: string }): { jobId: string; historyId: string } => ({
+    jobId: r.jobId,
+    historyId: r.historyId
+  })
+
   handle('optimize:run', (_e, raw) => {
     const req = (raw ?? {}) as OptReq
     const text = typeof req.text === 'string' ? req.text.trim() : ''
     if (!text) throw new Error('请输入要优化的提示词')
     if (text.length > 20000) throw new Error('输入太长了（上限 20000 字）')
-    return svc.startOptimize({
-      text,
-      mode: parseMode(req.mode),
-      deepThink: req.deepThink === true,
-      webSearch: req.webSearch === true,
-      newChat: req.newChat !== false
-    })
+    return startResult(
+      svc.startOptimize({
+        text,
+        mode: parseMode(req.mode),
+        deepThink: req.deepThink === true,
+        webSearch: req.webSearch === true,
+        newChat: req.newChat !== false,
+        model: parseModelId(req.model)
+      })
+    )
   })
 
   handle('optimize:iterate', (_e, raw) => {
@@ -196,15 +227,44 @@ function registerIpcHandlers(): void {
     const feedback = typeof req.feedback === 'string' ? req.feedback.trim() : ''
     if (!previous) throw new Error('缺少上一版结果')
     if (!feedback) throw new Error('请填写修改意见')
-    return svc.startIterate({
-      parentId: typeof req.parentId === 'string' ? req.parentId : null,
-      previous,
-      feedback,
-      mode: parseMode(req.mode),
-      deepThink: req.deepThink === true,
-      webSearch: req.webSearch === true,
-      newChat: req.newChat !== false
-    })
+    return startResult(
+      svc.startIterate({
+        parentId: typeof req.parentId === 'string' ? req.parentId : null,
+        previous,
+        feedback,
+        mode: parseMode(req.mode),
+        deepThink: req.deepThink === true,
+        webSearch: req.webSearch === true,
+        newChat: req.newChat !== false,
+        model: parseModelId(req.model)
+      })
+    )
+  })
+
+  // 通用任务：评测 / 对比 / 提取变量 / 图像与视频提示词 / 优化 / 迭代
+  handle('optimize:task', (_e, raw) => {
+    const req = (raw ?? {}) as Record<string, unknown>
+    const kind = parseTaskKind(req.kind)
+    const text = typeof req.text === 'string' ? req.text.trim() : ''
+    const feedback = typeof req.feedback === 'string' ? req.feedback.trim() : undefined
+    if (!text) throw new Error('请先填写要处理的内容')
+    if (text.length > 20000) throw new Error('输入太长了（上限 20000 字）')
+    if (feedback && feedback.length > 20000) throw new Error('附加内容太长了（上限 20000 字）')
+    if (kind === 'iterate' && !feedback) throw new Error('请填写修改意见')
+    if (kind === 'compare' && !feedback) throw new Error('对比两版需要 B 版内容（右侧结果或手动粘贴）')
+    if (kind === 'rewrite' && !feedback) throw new Error('按评测改写需要评测意见')
+    return startResult(
+      svc.startTask({
+        kind,
+        text,
+        feedback,
+        mode: kind === 'extract-variables' || kind === 'image-prompt' || kind === 'video-prompt' ? 'basic-user' : parseMode(req.mode),
+        deepThink: req.deepThink === true,
+        webSearch: req.webSearch === true,
+        newChat: req.newChat !== false,
+        model: parseModelId(req.model)
+      })
+    )
   })
 
   handle('optimize:cancel', (_e, jobId) => {
@@ -224,12 +284,105 @@ function registerIpcHandlers(): void {
   handle('history:delete', (_e, id) => (typeof id === 'string' ? database.deleteHistory(id) : false))
 
   // ----- 设置 -----
-  handle('settings:get', () => database.allSettings())
+  handle('settings:get', () => database.publicSettings())
   handle('settings:set', (_e, key, value) => {
     if (typeof key !== 'string' || !SETTING_KEYS.has(key)) throw new Error(`Unknown setting: ${String(key)}`)
     database.setSetting(key, value)
-    return database.allSettings()
+    return database.publicSettings()
   })
+
+  // ----- 模型中心（v0.3.1）-----
+  const rt = router as ModelRouter
+  handle('models:overview', () => rt.overview())
+  handle('models:select', (_e, id) => {
+    rt.setSelected(String(id))
+    return rt.overview()
+  })
+  handle('models:set-reasoning', (_e, level) => {
+    rt.setReasoning(level as ReasoningLevel)
+    return rt.overview()
+  })
+  handle('models:refresh-doubao', async () => {
+    await rt.refreshDoubaoModels()
+    return rt.overview()
+  })
+
+  // ----- API 服务商 -----
+  handle('providers:save', (_e, id, raw) => {
+    const patch = (raw ?? {}) as { apiKey?: unknown; baseUrl?: unknown; models?: unknown; clearKey?: unknown }
+    rt.saveProvider(String(id), {
+      apiKey: typeof patch.apiKey === 'string' ? patch.apiKey : undefined,
+      baseUrl: typeof patch.baseUrl === 'string' ? patch.baseUrl : undefined,
+      models: Array.isArray(patch.models) ? patch.models.map((x) => String(x)) : undefined,
+      clearKey: patch.clearKey === true
+    })
+    return rt.overview()
+  })
+  handle('providers:remove', (_e, id) => {
+    rt.removeProvider(String(id))
+    return rt.overview()
+  })
+  handle('providers:fetch-models', async (_e, id, replace) => {
+    const r = await rt.fetchModels(String(id), replace === true)
+    return { ...r, overview: rt.overview() }
+  })
+  handle('providers:test', async (_e, id) => rt.testProvider(String(id)))
+
+  // ----- 上下文（项目）-----
+  handle('contexts:list', () => ({ activeId: database.getActiveContextId(), contexts: database.listContexts() }))
+  handle('contexts:create', (_e, name) => {
+    const n = typeof name === 'string' ? name.trim() : ''
+    if (!n) throw new Error('项目名称不能为空')
+    if (n.length > 40) throw new Error('项目名称最多 40 个字')
+    const ctx = database.createContext(n)
+    database.setActiveContext(ctx.id)
+    return { activeId: ctx.id, contexts: database.listContexts() }
+  })
+  handle('contexts:switch', (_e, id) => {
+    if (typeof id !== 'string') throw new Error('缺少项目 id')
+    database.setActiveContext(id)
+    return { activeId: database.getActiveContextId(), contexts: database.listContexts() }
+  })
+
+  // ----- 模板与收藏（工作台面板）-----
+  handle('templates:list', () => database.listTemplates())
+  handle('templates:save', (_e, raw) => {
+    const r = (raw ?? {}) as { name?: unknown; content?: unknown; mode?: unknown; category?: unknown; description?: unknown }
+    const content = typeof r.content === 'string' ? r.content.trim() : ''
+    const name = typeof r.name === 'string' ? r.name.trim() : ''
+    if (!content) throw new Error('模板内容不能为空')
+    if (!name) throw new Error('模板名称不能为空')
+    return database.saveTemplate({
+      name,
+      content,
+      mode: typeof r.mode === 'string' ? r.mode : 'basic-user',
+      category: typeof r.category === 'string' ? r.category : '我的模板',
+      description: typeof r.description === 'string' ? r.description : ''
+    })
+  })
+  handle('templates:delete', (_e, id) => database.deleteTemplate(String(id)))
+
+  handle('favorites:list', (_e, opts) => {
+    const o = (opts ?? {}) as { search?: unknown; limit?: unknown }
+    const q = typeof o.search === 'string' ? o.search.trim() : ''
+    const limit = typeof o.limit === 'number' ? Math.min(Math.max(1, Math.floor(o.limit)), 200) : 100
+    return q ? database.searchFavorites(q, limit) : database.listFavorites(limit, 0)
+  })
+  handle('favorites:add', (_e, raw) => {
+    const r = (raw ?? {}) as { title?: unknown; content?: unknown; mode?: unknown; category?: unknown; tags?: unknown }
+    const content = typeof r.content === 'string' ? r.content : ''
+    if (!content.trim()) throw new Error('收藏内容不能为空')
+    const title = (typeof r.title === 'string' && r.title.trim()) || content.replace(/\s+/g, ' ').trim().slice(0, 36)
+    return database.addFavorite({
+      title,
+      content,
+      mode: typeof r.mode === 'string' ? r.mode : 'basic-user',
+      category: typeof r.category === 'string' ? r.category : null,
+      tags: Array.isArray(r.tags) ? r.tags.map((t) => String(t)) : [],
+      source: 'ui'
+    })
+  })
+  handle('favorites:delete', (_e, id) => database.deleteFavorite(String(id)))
 
   // ----- MCP 服务（P2）-----
   handle('mcp:status', () => mcpSvc.status())
@@ -272,15 +425,22 @@ if (!gotTheLock) {
     if (stale > 0) console.warn(`[db] ${stale} stale running history rows marked as error`)
 
     driver = new DoubaoWebDriver(() => mainWindow)
-    const provider = new DoubaoWebProvider(driver)
-    service = new OptimizeService(db, provider, (ev: JobEvent) => {
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('optimize:event', ev)
-    })
+    const doubaoProvider = new DoubaoWebProvider(driver)
+    router = new ModelRouter(db, doubaoProvider, driver)
+    const r = router
+    service = new OptimizeService(
+      db,
+      r,
+      (ev: JobEvent) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('optimize:event', ev)
+      },
+      (modelId?: string) => r.resolveModel(modelId)
+    )
 
     mcp = new McpService(
       db,
       service,
-      provider,
+      r,
       { name: APP_NAME, version: app.getVersion(), dataDir: ensureDataDir() },
       async () => {
         const s = await driver!.status()

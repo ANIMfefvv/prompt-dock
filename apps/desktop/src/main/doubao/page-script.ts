@@ -196,3 +196,192 @@ export function buildToggleScript(sel: SelectorConfig, key: 'deepThink' | 'webSe
     return { ok: true, changed: true, state: A.desired, via: f.via };
   `)
 }
+
+// ---------- v0.3.1：工作模式（豆包账号模型）菜单 ----------
+
+export interface UiPoint {
+  text: string
+  active: boolean
+  x: number
+  y: number
+}
+
+export interface DoubaoUiState {
+  href: string
+  title: string
+  inputFound: boolean
+  /** 首页「对话 / 工作」切换的当前态（离开首页/进入会话后可能为 null） */
+  mode: 'work' | 'chat' | null
+  modeButtons: UiPoint[]
+  /** 输入框下方的模型按钮（工作模式显示模型名，对话模式显示“快速”等） */
+  modelButton: { text: string; x: number; y: number } | null
+  menuOpen: boolean
+  loginButton: boolean
+}
+
+export interface DoubaoMenuItem {
+  /** data-selector-key 原值；无 key 的项（如“自动”）为 "~名称" */
+  key: string
+  name: string
+  tag: string
+  selected: boolean
+  x: number
+  y: number
+}
+
+export interface DoubaoReasoningRow {
+  label: string
+  value: string
+  x: number
+  y: number
+}
+
+export interface DoubaoSubItem {
+  text: string
+  selected: boolean
+  x: number
+  y: number
+}
+
+export interface DoubaoMenuState {
+  open: boolean
+  bounds: { x: number; y: number; width: number; height: number } | null
+  items: DoubaoMenuItem[]
+  reasoning: DoubaoReasoningRow | null
+  submenu: DoubaoSubItem[]
+}
+
+const SEL_HELPERS = String.raw`
+  const __cssOf = (key, fb) => { const list = A.sel.controls[key] || []; const c = list.find((x) => x && x.css); return c ? c.css : fb; };
+`
+
+export function buildUiStateScript(sel: SelectorConfig): string {
+  return iife({ sel }, SEL_HELPERS + String.raw`
+    const input = __find(A.sel.controls.input);
+    const sw = __find(A.sel.controls.modeSwitch);
+    const modeButtons = [];
+    let mode = null;
+    if (sw) {
+      const btns = Array.from(sw.el.querySelectorAll('button')).filter(__vis);
+      for (const b of btns) {
+        const r = b.getBoundingClientRect();
+        const tokens = String(b.className || '').split(/\s+/);
+        const active =
+          b.getAttribute('aria-selected') === 'true' ||
+          b.getAttribute('aria-checked') === 'true' ||
+          b.getAttribute('data-state') === 'active' ||
+          tokens.some((t) => t === 'active' || /-active$/.test(t) || t === 'selected' || /-selected$/.test(t));
+        modeButtons.push({ text: __text(b), active, x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) });
+      }
+      const a = modeButtons.find((b) => b.active);
+      if (a) mode = /工作/.test(a.text) ? 'work' : /对话/.test(a.text) ? 'chat' : null;
+    }
+    let modelButton = null;
+    const mbEls = Array.from(document.querySelectorAll(__cssOf('modelButton', '[data-testid="chat_input_action_model"]'))).filter(__vis);
+    if (mbEls.length) {
+      const r = mbEls[0].getBoundingClientRect();
+      modelButton = { text: __text(mbEls[0]), x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
+    }
+    const menuOpen = Array.from(document.querySelectorAll(__cssOf('modelMenu', '[role="menu"]'))).some((m) => __vis(m) && (m.innerText || '').includes('推理强度'));
+    const loginBtn = __find(A.sel.controls.login);
+    return {
+      href: location.href,
+      title: document.title,
+      inputFound: !!input,
+      mode,
+      modeButtons,
+      modelButton,
+      menuOpen,
+      loginButton: !!loginBtn
+    };
+  `)
+}
+
+export function buildMenuStateScript(sel: SelectorConfig): string {
+  return iife({ sel }, SEL_HELPERS + String.raw`
+    const menuCss = __cssOf('modelMenu', '[role="menu"]');
+    const itemCss = __cssOf('modelItem', '[role="menuitem"]');
+    const menus = Array.from(document.querySelectorAll(menuCss)).filter(__vis);
+    let main = null;
+    for (const m of menus) if ((m.innerText || '').includes('推理强度')) { main = m; break; }
+    const out = { open: !!main, bounds: null, items: [], reasoning: null, submenu: [] };
+    if (main) {
+      const r = main.getBoundingClientRect();
+      out.bounds = { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) };
+      const its = Array.from(main.querySelectorAll(itemCss)).filter(__vis);
+      for (const it of its) {
+        const ir = it.getBoundingClientRect();
+        const x = Math.round(ir.x + ir.width / 2);
+        const y = Math.round(ir.y + ir.height / 2);
+        const raw = (it.innerText || '').trim();
+        if (raw.includes('推理强度')) {
+          const parts = raw.split('\n').map((t) => t.trim()).filter(Boolean);
+          out.reasoning = { label: '推理强度', value: parts.length > 1 ? parts[parts.length - 1] : '', x, y };
+          continue;
+        }
+        const nameEl = it.querySelector('[title]');
+        const name = nameEl ? (nameEl.getAttribute('title') || '').trim() : '';
+        if (!name) continue;
+        const key = it.getAttribute('data-selector-key') || '~' + name;
+        const tagEl = it.querySelector('[data-selector-label]');
+        const tag = tagEl ? (tagEl.innerText || '').trim() : '';
+        const selected = it.getAttribute('data-model-selected') === 'true';
+        out.items.push({ key, name, tag, selected, x, y });
+      }
+    }
+    for (const m of menus) {
+      if (m === main) continue;
+      const its = Array.from(m.querySelectorAll(itemCss)).filter(__vis);
+      for (const it of its) {
+        const ir = it.getBoundingClientRect();
+        const text = (it.innerText || '').trim();
+        if (!text) continue;
+        const selected =
+          it.getAttribute('aria-checked') === 'true' ||
+          it.getAttribute('data-state') === 'checked' ||
+          it.getAttribute('data-model-selected') === 'true';
+        out.submenu.push({ text, selected, x: Math.round(ir.x + ir.width / 2), y: Math.round(ir.y + ir.height / 2) });
+      }
+    }
+    return out;
+  `)
+}
+
+/** 页面是否弹出了登录墙（豆包在游客态/登录失效时发送消息后会弹出登录窗口） */
+export function buildLoginWallScript(): string {
+  return iife({}, String.raw`
+    const pat = /(使用豆包或飞书账[号帐]登录|扫码登录|手机号登录|验证码登录|一键登录|抖音一键登录|飞书一键登录)/;
+    const txt = (document.body && document.body.innerText) || '';
+    const m = txt.match(pat);
+    return { wall: !!m, hit: m ? m[0] : '' };
+  `)
+}
+
+/** 在主菜单里定位某个模型项的中心点；scroll=true 时先把它滚到可视区域中间 */
+export function buildMenuItemPointScript(
+  sel: SelectorConfig,
+  target: { key?: string; name?: string },
+  scroll: boolean
+): string {
+  return iife({ sel, target, scroll }, SEL_HELPERS + String.raw`
+    const menuCss = __cssOf('modelMenu', '[role="menu"]');
+    const itemCss = __cssOf('modelItem', '[role="menuitem"]');
+    const menus = Array.from(document.querySelectorAll(menuCss)).filter(__vis);
+    let main = null;
+    for (const m of menus) if ((m.innerText || '').includes('推理强度')) { main = m; break; }
+    if (!main) return { ok: false, reason: 'menu-not-open' };
+    const its = Array.from(main.querySelectorAll(itemCss)).filter(__vis);
+    const key = A.target.key || '';
+    const name = A.target.name || '';
+    let el = null;
+    if (key && key.charAt(0) !== '~') el = its.find((it) => it.getAttribute('data-selector-key') === key) || null;
+    if (!el && name) el = its.find((it) => { const n = it.querySelector('[title]'); return n && (n.getAttribute('title') || '').trim() === name; }) || null;
+    if (!el && key && key.charAt(0) === '~') el = its.find((it) => { const n = it.querySelector('[title]'); return n && (n.getAttribute('title') || '').trim() === key.slice(1); }) || null;
+    if (!el) return { ok: false, reason: 'item-not-found' };
+    if (A.scroll) { try { el.scrollIntoView({ block: 'center' }); } catch (e) {} }
+    const r = el.getBoundingClientRect();
+    const mr = main.getBoundingClientRect();
+    const inside = r.top >= mr.top - 1 && r.bottom <= mr.bottom + 1 && r.height > 0;
+    return { ok: true, x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), inside };
+  `)
+}

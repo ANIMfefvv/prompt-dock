@@ -6,11 +6,22 @@ import { BUILTIN_TEMPLATES, extractVariables } from '@promptdock/core'
 
 export type HistoryStatus = 'running' | 'done' | 'error' | 'cancelled'
 
+/** 历史记录的任务类型（v0.3.1 起包含工作台的 8 个功能入口） */
+export type HistoryKind =
+  | 'optimize'
+  | 'iterate'
+  | 'evaluate'
+  | 'rewrite'
+  | 'compare'
+  | 'extract-variables'
+  | 'image-prompt'
+  | 'video-prompt'
+
 export interface HistoryRow {
   id: string
   parentId: string | null
   contextId: string | null
-  kind: 'optimize' | 'iterate'
+  kind: HistoryKind
   mode: string
   input: string
   feedback: string | null
@@ -318,9 +329,9 @@ export class AppDb {
     mkdirSync(dirname(file), { recursive: true })
     this.db = new DatabaseSync(file)
     this.db.exec(SCHEMA)
+    this.ensureDefaultContext()
     this.migrate()
     this.seedBuiltinTemplates()
-    this.ensureDefaultContext()
   }
 
   private migrate(): void {
@@ -329,6 +340,9 @@ export class AppDb {
       this.db.exec(`ALTER TABLE history ADD COLUMN context_id TEXT`)
     }
     this.db.exec(`CREATE INDEX IF NOT EXISTS idx_history_context ON history(context_id)`)
+    // v0.3.1：旧版本历史没有 context_id，归到第一个（默认）项目，避免按项目过滤后旧记录“消失”
+    const first = this.db.prepare(`SELECT id FROM contexts ORDER BY created_at ASC LIMIT 1`).get() as unknown as { id: string } | undefined
+    if (first) this.db.prepare(`UPDATE history SET context_id = ? WHERE context_id IS NULL`).run(first.id)
   }
 
   close(): void {
@@ -395,6 +409,10 @@ export class AppDb {
 
   updateProgress(id: string, output: string): void {
     this.db.prepare(`UPDATE history SET output = ?, updated_at = ? WHERE id = ?`).run(output, Date.now(), id)
+  }
+
+  setHistoryModel(id: string, model: string | null): void {
+    this.db.prepare(`UPDATE history SET model = ?, updated_at = ? WHERE id = ?`).run(model, Date.now(), id)
   }
 
   finishHistory(
@@ -481,6 +499,13 @@ export class AppDb {
       }
     }
     return out
+  }
+
+  /** 可安全展示 / 导出的设置：剔除 API Key 加密配置（providers.config） */
+  publicSettings(): Record<string, unknown> {
+    const all = this.allSettings()
+    delete all['providers.config']
+    return all
   }
 
   // ---------- favorites ----------
