@@ -303,7 +303,7 @@ watch(dockOpen, async (open) => {
           <span class="dot" :class="statusChip.cls" />
           <span class="status-text">{{ statusChip.text }}</span>
         </button>
-        <span class="ver">v{{ info?.version ?? '0.3.1' }}</span>
+        <span class="ver">v{{ info?.version ?? '0.3.2' }}</span>
       </div>
     </header>
 

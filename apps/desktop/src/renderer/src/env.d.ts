@@ -187,6 +187,7 @@ interface DoubaoStatus {
   probe: DoubaoProbeLite | null
   selectorsVersion: number
   selectorsSource: 'user' | 'default'
+  lastAutoDelete: { id: string; ok: boolean; at: number; desc: string | null } | null
 }
 
 interface SelfCheckItem {

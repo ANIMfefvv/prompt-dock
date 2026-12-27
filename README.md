@@ -10,11 +10,11 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-1d1d1f?style=flat-square)](#平台)
 [![Electron](https://img.shields.io/badge/Electron-45-2b2e33?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org/)
 
-[**下载 v0.3.1**](https://github.com/ANIMfefvv/prompt-dock/releases/latest) · [官网（中 / EN）](https://animfefvv.github.io/prompt-dock/) · [MCP 接入](#mcp-接入3-步) · [路线图](#路线图) · [English](./README.en.md)
+[**下载 v0.3.2**](https://github.com/ANIMfefvv/prompt-dock/releases/latest) · [官网（中 / EN）](https://animfefvv.github.io/prompt-dock/) · [MCP 接入](#mcp-接入3-步) · [路线图](#路线图) · [English](./README.en.md)
 
-<img src="./docs/screenshot-workbench.png" alt="PromptDock v0.3.1 工作台：顶部 8 个常用功能入口，中间输入提示词与模型条，右侧结果，下方模板库与收藏" width="920" />
+<img src="./docs/screenshot-workbench.png" alt="PromptDock v0.3.2 工作台：顶部 8 个常用功能入口，中间输入提示词与模型条，右侧结果，下方模板库与收藏" width="920" />
 
-<sub>v0.3.1 真实界面 · 浅色为主，跟随系统自动切换深色 · 8 个常用功能入口 + 模板库 / 收藏 + 输入框底部的模型条</sub>
+<sub>v0.3.2 真实界面 · 浅色为主，跟随系统自动切换深色 · 8 个常用功能入口 + 模板库 / 收藏 + 输入框底部的模型条</sub>
 
 </div>
 
@@ -30,11 +30,13 @@ PromptDock 是一个本地桌面端 Prompt 工作台，三个方向都能干：
 | 任意 API → 你的模型 | 内置 24 家服务商预设（国内 12 / 海外 10 / 本地 2）+ 自定义 OpenAI 兼容接口，填 Key 即可拉取模型并选用 | ✅ v0.3.1 |
 | 你 → 豆包的工具 | 内置本地 MCP 服务（30 个工具），豆包 / Cursor / Claude Code 等 MCP 客户端直接调用「优化 / 模板 / 收藏 / 历史 / 上下文 / 评测」 | ✅ v0.3.0 |
 
-- 当前版本：**v0.3.1 · P2.1 模型中心**（v0.1.0 脚手架 → v0.2.0 核心闭环 → v0.3.0 MCP + 新界面 → v0.3.1 模型中心 + 首页功能入口）
+- 当前版本：**v0.3.2 · P2.1 模型中心**（v0.1.0 脚手架 → v0.2.0 核心闭环 → v0.3.0 MCP + 新界面 → v0.3.1 模型中心 + 首页功能入口 → v0.3.2 用完自动删豆包会话）
 - 许可证：AGPL-3.0-only ｜ 平台：Windows 10/11 x64 ｜ 数据只在本机（`%APPDATA%\promptdock`）
 
-## v0.3.1 有什么
+## v0.3.2 有什么
 
+- **用完自动删豆包会话（v0.3.2 新增）**：每次豆包账号任务结束（成功 / 失败 / 取消都算），PromptDock 自动调用豆包「删除对话」的同一个接口，把这次在豆包侧新建的那条会话删掉 —— **豆包聊天列表不再越堆越多**；PromptDock 自己的历史记录照常保留。只删本次新建的会话，复用旧会话（关闭「每次新建对话」）时不删；删除失败不影响结果，下次任务结束时自动补删；可在 **设置 → 豆包网页驱动 → 用完自动删豆包会话** 关闭。
+- **豆包账号模型真实生成已实测（v0.3.2）**：扫码登录后刷新出 21 个模型；「豆包 2.2 Turbo」约 20.6 秒、「DeepSeek V4.1 Flash + 推理强度 低」约 42.2 秒，均真实流式出结果，页面模型胶囊同步显示所选模型与推理强度。
 - **模型中心**：工作台输入框下方新增**模型条**，弹层里直接选豆包账号内的 **21 个模型**（自动 / 豆包 2.2 Turbo / DeepSeek V4.1 Flash / 豆包 2.1 Lite & Pro / Kimi K3.2 & K3.1 / Qwen 4 & 3.8 / GLM 5.4 & 5.3 / MiniMax M4 / MiMo V2.6 / Step 5，带倍率与限时标签），还能调**推理强度**（自动 / 低 / 中 / 高）—— 走你自己的豆包账号额度，不需要 API Key。
 - **24 家 API 服务商随便接**：模型中心里按「全部 / 国内 / 海外 / 本地·自定义」分组列出 —— 国内 12（火山方舟 / DeepSeek / 月之暗面 / 通义千问 / 智谱 / MiniMax / 百度千帆 / 讯飞星火 / 腾讯混元 / 阶跃星辰 / 硅基流动 / 魔搭）、海外 10（OpenAI / Anthropic / Gemini / xAI / Mistral / Groq / OpenRouter / Together / Azure OpenAI / GitHub Models）、本地 2（Ollama / 自定义 OpenAI 兼容接口）；填 Key → 「保存并拉取」→ 测试连通 → 在模型条里直接用。Key 用系统加密（Windows DPAPI）存在本机，界面只显示后 4 位。
 - **首页不再空**：顶部新增 **8 个常用功能入口**（优化提示词 / 系统提示词 / 迭代优化 / 评测打分 / 对比两版 / 提取变量 / 图像提示词 / 视频提示词），加上示例提示词、**模板库（20 个内置）与「我的收藏」面板**、模板变量弹窗；结果区支持一键「收藏」「存为模板」。
@@ -64,6 +66,7 @@ PromptDock 是一个本地桌面端 Prompt 工作台，三个方向都能干：
 | 🔌 | **豆包连接** | 点右上角「豆包未连接」胶囊，窗口底部内嵌豆包网页（`WebContentsView` + 持久化分区 `persist:doubao`）。登录一次长期免登录 |
 | 🎛 | **模型条** | 输入框底部的「模型」条：豆包账号模型（21 个 + 推理强度）/ 已接入的 API 模型，随时切换，工作台与 MCP 工具共用同一套选择 |
 | 🧠 | **豆包账号模型** | 直接点选豆包工作模式里的模型，走你自己的豆包个人账号额度；默认「自动（小额免费）」不触碰模型菜单，行为同 v0.3.0 |
+| 🧹 | **用完自动删豆包会话** | 豆包账号任务结束自动删掉这次在豆包侧新建的会话（豆包「删除对话」同一接口），豆包聊天列表不留一堆「新对话」；PromptDock 历史照常保留；可在设置里关闭 |
 | 🔑 | **API 服务商** | 24 家预设 + 自定义 OpenAI 兼容接口（OpenAI 兼容 / Anthropic 原生 / Gemini 原生三类协议）；Key 系统加密保存，界面只显示后 4 位 |
 | ✍️ | **优化** | 贴提示词 → 选「用户提示词 / 系统提示词」→「开始优化」（或 `Ctrl / ⌘ + Enter`）→ 流式出结果 → 一键复制 |
 | 🔁 | **迭代** | 对结果写一句修改意见 → 出下一版，历史按 `parent_id` 保留版本链 |
@@ -79,7 +82,7 @@ PromptDock 是一个本地桌面端 Prompt 工作台，三个方向都能干：
 > **豆包账号里的具体模型需要先登录**：在内嵌的豆包窗口登录一次（扫码 / 手机号）后，才能选 21 个模型里的具体项并生成回复；游客态选具体模型会被豆包重置，PromptDock 会在约 10 秒内提示你登录（而不是干等超时）。默认的「自动（小额免费）」在登录后与 v0.3.0 行为一致。
 
 > [!WARNING]
-> 现阶段边界：只在 Windows 上验证过；安装包未签名（SmartScreen 会提示「未知发布者」，点「更多信息 → 仍要运行」即可）；`generate_image` / `generate_video` 两个 MCP 工具是 v0.5.0 的占位（返回明确提示）；**API 服务商链路是用本地 mock 的 OpenAI 兼容服务验证的，没有用真实 Key 逐家实测**；豆包账号里选具体模型依赖内嵌网页的模型菜单结构（工作模式），豆包改版后可能需要更新选择器表 `selectors.json`；没测登录后的超长会话稳定性。
+> 现阶段边界：只在 Windows 上验证过；安装包未签名（SmartScreen 会提示「未知发布者」，点「更多信息 → 仍要运行」即可）；`generate_image` / `generate_video` 两个 MCP 工具是 v0.5.0 的占位（返回明确提示）；**API 服务商链路是用本地 mock 的 OpenAI 兼容服务验证的，没有用真实 Key 逐家实测**；豆包账号里选具体模型依赖内嵌网页的模型菜单结构（工作模式），「用完自动删豆包会话」依赖豆包网页的删除会话接口，豆包改版后可能需要更新选择器表 `selectors.json` / 该接口；没测登录后的超长会话稳定性。
 
 安全基线：`contextIsolation` / `sandbox` / 无 Node / 新窗与跨源导航拦截 / 渲染层 CSP；内嵌的豆包远程页面不挂 preload、没有任何 Electron 权限。MCP 服务只绑定 `127.0.0.1`，校验 `Host` 头与 Bearer 令牌（恒定时间比较），拒绝非本机来源。API Key 用 Electron `safeStorage`（Windows 下为 DPAPI）加密存储。
 
@@ -119,12 +122,12 @@ PromptDock 是一个本地桌面端 Prompt 工作台，三个方向都能干：
 
 ## 下载与安装
 
-到 [Releases](https://github.com/ANIMfefvv/prompt-dock/releases/latest) 下载 `v0.3.1` 的任意一种：
+到 [Releases](https://github.com/ANIMfefvv/prompt-dock/releases/latest) 下载 `v0.3.2` 的任意一种：
 
 | 文件 | 形态 | 用法 |
 |---|---|---|
-| `PromptDock-Setup-0.3.1-win-x64.exe` | 安装向导（NSIS） | 双击安装，可选安装目录，自动创建桌面 / 开始菜单快捷方式，可在「应用和功能」里卸载 |
-| `PromptDock-0.3.1-win-x64.zip` | 免安装绿色版 | 解压到任意目录，双击 `PromptDock.exe` 即可运行（数据同样在 `%APPDATA%\promptdock`） |
+| `PromptDock-Setup-0.3.2-win-x64.exe` | 安装向导（NSIS） | 双击安装，可选安装目录，自动创建桌面 / 开始菜单快捷方式，可在「应用和功能」里卸载 |
+| `PromptDock-0.3.2-win-x64.zip` | 免安装绿色版 | 解压到任意目录，双击 `PromptDock.exe` 即可运行（数据同样在 `%APPDATA%\promptdock`） |
 
 > 首次打开若遇到 SmartScreen 提示：点「更多信息 → 仍要运行」。
 
@@ -143,10 +146,10 @@ PromptDock 是一个本地桌面端 Prompt 工作台，三个方向都能干：
 ## 目录结构
 
 <details>
-<summary>展开：v0.3.1 目录结构</summary>
+<summary>展开：v0.3.2 目录结构</summary>
 
 ```
-v0.3.1/
+v0.3.2/
 ├─ LICENSE / README.md / README.en.md / CHANGELOG.md / CONTRIBUTING.md / SECURITY.md
 ├─ .github/workflows/         ci.yml（类型检查 + 构建）、release.yml（tag → 安装包 + Release）、pages.yml（官网）
 ├─ scripts/release-notes.mjs  Release 正文生成器（CHANGELOG → 双语正文 + Commits + Full Changelog）
@@ -185,7 +188,7 @@ pnpm dev            # 启动 Electron（开发模式）
 pnpm typecheck      # 类型检查（主进程 + 渲染层）
 pnpm build          # 构建产物到 apps/desktop/out
 pnpm dist:win       # 打 Windows 安装向导 + 便携 zip 到 apps/desktop/release
-pnpm release:notes  # 本地预演 Release 正文（--tag v0.3.1）
+pnpm release:notes  # 本地预演 Release 正文（--tag v0.3.2）
 ```
 
 > [!TIP]
@@ -201,7 +204,8 @@ pnpm release:notes  # 本地预演 Release 正文（--tag v0.3.1）
 | v0.1.0 | P0 脚手架 | 工程骨架、打包、CI、开源文件 |
 | v0.2.0 | P1 核心闭环 | 豆包网页内嵌驱动 + 基础优化 / 迭代 / 历史 |
 | v0.3.0 | P2 双向 MCP | 本地 MCP 服务（30 工具）+ Apple 风界面 + 双产物 + 官网 + 发布说明自动化 |
-| **v0.3.1** | **P2.1 模型中心** | **模型条 + 模型中心（豆包账号 21 个模型 + 24 家 API 服务商）+ 首页 8 个功能入口 + 模板与收藏面板 + 项目切换（当前）** |
+| v0.3.1 | P2.1 模型中心 | 模型条 + 模型中心（豆包账号 21 个模型 + 24 家 API 服务商）+ 首页 8 个功能入口 + 模板与收藏面板 + 项目切换 |
+| **v0.3.2** | **P2.1 模型中心 · 打磨** | **用完自动删豆包侧会话记录（不再堆「新对话」）+ 登录后真实生成实测（当前）** |
 | v0.4.0 | P3 全套工作台 | 模板 / 收藏 / 上下文 / 多轮 / 变量 / 评测界面补齐（Pro 多轮、跨项目检索等） |
 | v0.5.0 | P4 多能力 | 图像 / 视频（`generate_image` / `generate_video` 落地）+ 更多 Provider 能力 |
 | v1.0.0 | P5 迁移与发布 | 一键导入 PromptOptimizer 数据 + i18n + 公开发布 |
@@ -215,7 +219,7 @@ pnpm release:notes  # 本地预演 Release 正文（--tag v0.3.1）
 
 ## 免责声明
 
-PromptDock 是个人开源项目，与字节跳动 / 豆包官方无关。豆包登录态（含工作模式模型菜单）自动化走的是豆包网页自身的能力，依赖你本人的登录会话与账号额度，仅供个人学习与自用；请遵守豆包用户协议，账号风险自担。
+PromptDock 是个人开源项目，与字节跳动 / 豆包官方无关。豆包登录态（含工作模式模型菜单、删除会话）自动化走的是豆包网页自身的能力，依赖你本人的登录会话与账号额度，仅供个人学习与自用；请遵守豆包用户协议，账号风险自担。
 
 ## License
 

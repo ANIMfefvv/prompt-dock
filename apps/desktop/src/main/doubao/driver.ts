@@ -1,6 +1,7 @@
 import { BrowserWindow, WebContentsView, session, shell, type Rectangle } from 'electron'
 import { loadSelectors, type SelectorConfig } from './selectors'
 import {
+  buildDeleteConversationScript,
   buildFillScript,
   buildLoginWallScript,
   buildMenuStateScript,
@@ -41,6 +42,8 @@ export interface DoubaoStatus {
   probe: ProbeResult | null
   selectorsVersion: number
   selectorsSource: 'user' | 'default'
+  /** 最近一次「用完自动删豆包会话」的结果（没删过为 null） */
+  lastAutoDelete: { id: string; ok: boolean; at: number; desc: string | null } | null
 }
 
 export interface SelfCheckItem {
@@ -91,8 +94,14 @@ export class DoubaoWebDriver {
   private lastLoadError: string | null = null
   private chain: Promise<unknown> = Promise.resolve()
   private activeAbort: (() => void) | null = null
+  private lastAutoDelete: DoubaoStatus['lastAutoDelete'] = null
+  /** 删除失败、待下次任务结束时补删的豆包会话 id（仅内存，重启清空） */
+  private readonly pendingCleanup = new Set<string>()
 
-  constructor(private readonly getWindow: () => BrowserWindow | null) {}
+  constructor(
+    private readonly getWindow: () => BrowserWindow | null,
+    private readonly opts: { autoDeleteConversation?: () => boolean } = {}
+  ) {}
 
   // ---------- 视图生命周期 ----------
 
@@ -298,7 +307,8 @@ export class DoubaoWebDriver {
       loadError: this.lastLoadError,
       probe,
       selectorsVersion: config.version,
-      selectorsSource: source
+      selectorsSource: source,
+      lastAutoDelete: this.lastAutoDelete
     }
   }
 
@@ -613,163 +623,217 @@ export class DoubaoWebDriver {
 
   send(text: string, opts: SendOptions): Promise<string> {
     return this.enqueue(async () => {
-      const { signal } = opts
-      const sel = this.selectors()
-      this.assertAlive(signal)
-
-      // 1) 确保页面已加载（隐藏态不挂到窗口上也能自己布局，尺寸 1000×700）
-      const view = this.ensureView()
-      if (!view.webContents.getURL()) {
-        await view.webContents.loadURL(CHAT_URL).catch((e: unknown) => {
-          this.lastLoadError = String(e)
-        })
+      // 记下任务开始前的豆包会话 id：任务结束后只有「新出现」的那条会话才会被自动删除
+      const beforeId = this.currentConversationId()
+      try {
+        return await this.doSend(text, opts)
+      } finally {
+        await this.deleteCreatedConversation(beforeId)
       }
-      this.assertAlive(signal)
+    })
+  }
 
-      // 2) 等输入框出现
-      let p = await this.waitForInput(25000)
-      if (!p?.input.found) {
+  /** 从当前页面 URL 取豆包会话 id（/chat/<数字>）；不在会话页返回 null */
+  private currentConversationId(): string | null {
+    const view = this.view
+    if (!view || view.webContents.isDestroyed()) return null
+    const m = /^https:\/\/(?:www\.)?doubao\.com\/chat\/(\d+)/.exec(view.webContents.getURL())
+    return m ? m[1] : null
+  }
+
+  private autoDeleteEnabled(): boolean {
+    try {
+      return this.opts.autoDeleteConversation ? this.opts.autoDeleteConversation() !== false : true
+    } catch {
+      return true
+    }
+  }
+
+  /**
+   * 用完自动删会话（v0.3.2）：任务结束后删掉这次在豆包侧新建的会话（豆包「删除对话」同一个接口）。
+   * 只删「开始前不存在、发送后 URL 变成的新会话」；复用旧会话（newChat=false）或没进会话页时不动。
+   * 删除失败不影响任务结果，记入 lastAutoDelete，并在下一次任务结束时自动补删。
+   */
+  private async deleteCreatedConversation(beforeId: string | null): Promise<void> {
+    if (!this.autoDeleteEnabled()) return
+    const view = this.view
+    if (!view || view.webContents.isDestroyed()) return
+    if (!/^https:\/\/(?:www\.)?doubao\.com\//.test(view.webContents.getURL())) return
+    const targets: string[] = []
+    for (const id of this.pendingCleanup) targets.push(id)
+    const afterId = this.currentConversationId()
+    if (afterId && afterId !== beforeId && !this.pendingCleanup.has(afterId)) targets.push(afterId)
+    for (const id of targets) {
+      const r = await this.exec<{ ok: boolean; status?: number; statusCode?: number | null; desc?: string }>(
+        buildDeleteConversationScript(id)
+      )
+      const ok = r?.ok === true
+      this.lastAutoDelete = { id, ok, at: Date.now(), desc: r?.desc ?? null }
+      if (ok) this.pendingCleanup.delete(id)
+      else {
+        this.pendingCleanup.add(id)
+        console.warn('[doubao] 自动删除豆包会话失败：', id, r)
+      }
+    }
+  }
+
+  private async doSend(text: string, opts: SendOptions): Promise<string> {
+    const { signal } = opts
+    const sel = this.selectors()
+    this.assertAlive(signal)
+
+    // 1) 确保页面已加载（隐藏态不挂到窗口上也能自己布局，尺寸 1000×700）
+    const view = this.ensureView()
+    if (!view.webContents.getURL()) {
+      await view.webContents.loadURL(CHAT_URL).catch((e: unknown) => {
+        this.lastLoadError = String(e)
+      })
+    }
+    this.assertAlive(signal)
+
+    // 2) 等输入框出现
+    let p = await this.waitForInput(25000)
+    if (!p?.input.found) {
+      const st = await this.status()
+      if (st.loginBy === 'login-button') {
+        throw new Error(
+          '找不到豆包输入框：页面处于未登录状态或豆包网页改版了。请打开「豆包连接」查看页面，或在设置 → 运行驱动自检。'
+        )
+      }
+      throw new Error(
+        this.lastLoadError
+          ? `豆包页面加载失败：${this.lastLoadError}`
+          : '找不到豆包输入框：可能网页改版了。可在「设置 → 运行驱动自检」查看哪一项失配，并编辑 selectors.json。'
+      )
+    }
+
+    // 3) 新建对话
+    if (opts.newChat) {
+      opts.onStatus?.('new-chat')
+      const r = await this.exec<{ ok: boolean }>(buildNewChatScript(sel))
+      if (r?.ok) {
+        await sleep(900)
+        p = await this.waitForInput(8000)
+      } else {
+        await view.webContents.loadURL(CHAT_URL).catch(() => undefined)
+        p = await this.waitForInput(20000)
+      }
+      if (!p?.input.found) throw new Error('新建对话后找不到输入框（豆包网页可能改版）')
+      this.assertAlive(signal)
+    }
+
+    // 3.5) 豆包账号模型：切到「工作」模式 → 在模型菜单里选模型 → 可选推理强度
+    if (opts.modelKey) {
+      const work = await this.ensureWorkMode()
+      if (!work) {
+        throw new Error('找不到豆包「对话 / 工作」切换，无法选择豆包账号模型：请先新建对话回到首页后再试')
+      }
+      await sleep(400)
+      const target = { key: opts.modelKey, name: opts.modelName ?? '' }
+      const picked = await this.selectModel(target)
+      if (!picked.ok) {
         const st = await this.status()
-        if (st.loginBy === 'login-button') {
+        if (!st.loggedIn) {
           throw new Error(
-            '找不到豆包输入框：页面处于未登录状态或豆包网页改版了。请打开「豆包连接」查看页面，或在设置 → 运行驱动自检。'
+            `切换豆包模型「${target.name || target.key}」需要先登录：当前是游客态，选模型会被豆包重置。请点右上角「豆包」状态胶囊，在弹出的豆包窗口里扫码登录后再试。`
           )
         }
         throw new Error(
-          this.lastLoadError
-            ? `豆包页面加载失败：${this.lastLoadError}`
-            : '找不到豆包输入框：可能网页改版了。可在「设置 → 运行驱动自检」查看哪一项失配，并编辑 selectors.json。'
+          `切换豆包模型失败：目标「${target.name || target.key}」，输入框下方当前显示「${picked.current || '未知'}」`
         )
       }
-
-      // 3) 新建对话
-      if (opts.newChat) {
-        opts.onStatus?.('new-chat')
-        const r = await this.exec<{ ok: boolean }>(buildNewChatScript(sel))
-        if (r?.ok) {
-          await sleep(900)
-          p = await this.waitForInput(8000)
-        } else {
-          await view.webContents.loadURL(CHAT_URL).catch(() => undefined)
-          p = await this.waitForInput(20000)
+      if (opts.reasoning && opts.reasoning !== 'auto') {
+        try {
+          await this.setReasoning(opts.reasoning)
+        } catch {
+          /* 推理强度是尽力而为，失败不影响发送 */
         }
-        if (!p?.input.found) throw new Error('新建对话后找不到输入框（豆包网页可能改版）')
-        this.assertAlive(signal)
       }
+      this.assertAlive(signal)
+      p = await this.waitForInput(8000)
+      if (!p?.input.found) throw new Error('选完模型后找不到豆包输入框（页面可能重新加载了）')
+    }
 
-      // 3.5) 豆包账号模型：切到「工作」模式 → 在模型菜单里选模型 → 可选推理强度
-      if (opts.modelKey) {
-        const work = await this.ensureWorkMode()
-        if (!work) {
-          throw new Error('找不到豆包「对话 / 工作」切换，无法选择豆包账号模型：请先新建对话回到首页后再试')
+    // 4) 可选能力开关（深度思考 / 联网搜索）—— 尽力而为，找不到不影响主流程
+    for (const [key, desired] of [
+      ['deepThink', opts.deepThink],
+      ['webSearch', opts.webSearch]
+    ] as const) {
+      if (desired === undefined) continue
+      await this.exec(buildToggleScript(sel, key, desired))
+    }
+
+    // 5) 填入并发送
+    opts.onStatus?.('sending')
+    const filled = await this.exec<{ ok: boolean; reason?: string; via?: string }>(buildFillScript(sel, text))
+    if (!filled?.ok) {
+      throw new Error(`无法把内容填入豆包输入框（${filled?.reason ?? 'unknown'}${filled?.via ? ' @ ' + filled.via : ''}）`)
+    }
+    await sleep(250)
+
+    // 发送前的“基线回复”（复用会话时避免把上一轮回复当成这次结果）
+    const baseline = await this.exec<{ text: string }>(buildReadScript(sel, text))
+    const baselineText = (baseline?.text ?? '').trim()
+
+    const sent = await this.exec<{ ok: boolean; reason?: string }>(buildSendScript(sel))
+    if (!sent?.ok) throw new Error(`点击发送失败（${sent?.reason ?? 'unknown'}）`)
+    this.assertAlive(signal)
+
+    // 6) 轮询抓取回复
+    opts.onStatus?.('generating')
+    const startedAt = Date.now()
+    let lastText = ''
+    let stableCount = 0
+    const onAbort = (): void => {
+      void this.clickStop()
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    try {
+      let iter = 0
+      while (true) {
+        if (signal.aborted) {
+          await this.clickStop()
+          const err = new Error('已取消')
+          err.name = 'AbortError'
+          throw err
+        }
+        if (Date.now() - startedAt > opts.timeoutMs) {
+          await this.clickStop()
+          throw new Error(`等待豆包回复超时（${Math.round(opts.timeoutMs / 1000)} 秒）`)
         }
         await sleep(400)
-        const target = { key: opts.modelKey, name: opts.modelName ?? '' }
-        const picked = await this.selectModel(target)
-        if (!picked.ok) {
-          const st = await this.status()
-          if (!st.loggedIn) {
-            throw new Error(
-              `切换豆包模型「${target.name || target.key}」需要先登录：当前是游客态，选模型会被豆包重置。请点右上角「豆包」状态胶囊，在弹出的豆包窗口里扫码登录后再试。`
-            )
-          }
-          throw new Error(
-            `切换豆包模型失败：目标「${target.name || target.key}」，输入框下方当前显示「${picked.current || '未知'}」`
-          )
-        }
-        if (opts.reasoning && opts.reasoning !== 'auto') {
-          try {
-            await this.setReasoning(opts.reasoning)
-          } catch {
-            /* 推理强度是尽力而为，失败不影响发送 */
-          }
-        }
-        this.assertAlive(signal)
-        p = await this.waitForInput(8000)
-        if (!p?.input.found) throw new Error('选完模型后找不到豆包输入框（页面可能重新加载了）')
-      }
-
-      // 4) 可选能力开关（深度思考 / 联网搜索）—— 尽力而为，找不到不影响主流程
-      for (const [key, desired] of [
-        ['deepThink', opts.deepThink],
-        ['webSearch', opts.webSearch]
-      ] as const) {
-        if (desired === undefined) continue
-        await this.exec(buildToggleScript(sel, key, desired))
-      }
-
-      // 5) 填入并发送
-      opts.onStatus?.('sending')
-      const filled = await this.exec<{ ok: boolean; reason?: string; via?: string }>(buildFillScript(sel, text))
-      if (!filled?.ok) {
-        throw new Error(`无法把内容填入豆包输入框（${filled?.reason ?? 'unknown'}${filled?.via ? ' @ ' + filled.via : ''}）`)
-      }
-      await sleep(250)
-
-      // 发送前的“基线回复”（复用会话时避免把上一轮回复当成这次结果）
-      const baseline = await this.exec<{ text: string }>(buildReadScript(sel, text))
-      const baselineText = (baseline?.text ?? '').trim()
-
-      const sent = await this.exec<{ ok: boolean; reason?: string }>(buildSendScript(sel))
-      if (!sent?.ok) throw new Error(`点击发送失败（${sent?.reason ?? 'unknown'}）`)
-      this.assertAlive(signal)
-
-      // 6) 轮询抓取回复
-      opts.onStatus?.('generating')
-      const startedAt = Date.now()
-      let lastText = ''
-      let stableCount = 0
-      const onAbort = (): void => {
-        void this.clickStop()
-      }
-      signal.addEventListener('abort', onAbort, { once: true })
-      try {
-        let iter = 0
-        while (true) {
-          if (signal.aborted) {
-            await this.clickStop()
-            const err = new Error('已取消')
-            err.name = 'AbortError'
-            throw err
-          }
-          if (Date.now() - startedAt > opts.timeoutMs) {
-            await this.clickStop()
-            throw new Error(`等待豆包回复超时（${Math.round(opts.timeoutMs / 1000)} 秒）`)
-          }
-          await sleep(400)
-          iter += 1
-          const r = await this.exec<{ text: string; generating: boolean; via: string | null }>(buildReadScript(sel, text))
-          if (!r) continue
-          const cur = (r.text || '').trim()
-          const isNew = cur.length > 0 && cur !== baselineText
-          if (!isNew) {
-            // 游客态 / 登录失效：发送后弹出登录窗口、永远不会有回复 → 及时报错，别让用户干等超时
-            if (!lastText && iter % 12 === 0 && Date.now() - startedAt > 8000) {
-              const wall = await this.exec<{ wall: boolean; hit: string }>(buildLoginWallScript())
-              if (wall?.wall) {
-                await this.clickStop().catch(() => undefined)
-                throw new Error(
-                  `豆包弹出了登录窗口（${wall.hit || '登录'}）：当前游客态或登录已失效，需要登录后才能生成回复。请点右上角「豆包」状态胶囊，在弹出的豆包窗口里登录（扫码 / 手机号）后再试。`
-                )
-              }
+        iter += 1
+        const r = await this.exec<{ text: string; generating: boolean; via: string | null }>(buildReadScript(sel, text))
+        if (!r) continue
+        const cur = (r.text || '').trim()
+        const isNew = cur.length > 0 && cur !== baselineText
+        if (!isNew) {
+          // 游客态 / 登录失效：发送后弹出登录窗口、永远不会有回复 → 及时报错，别让用户干等超时
+          if (!lastText && iter % 12 === 0 && Date.now() - startedAt > 8000) {
+            const wall = await this.exec<{ wall: boolean; hit: string }>(buildLoginWallScript())
+            if (wall?.wall) {
+              await this.clickStop().catch(() => undefined)
+              throw new Error(
+                `豆包弹出了登录窗口（${wall.hit || '登录'}）：当前游客态或登录已失效，需要登录后才能生成回复。请点右上角「豆包」状态胶囊，在弹出的豆包窗口里登录（扫码 / 手机号）后再试。`
+              )
             }
-            continue
           }
-          if (cur !== lastText) {
-            lastText = cur
-            stableCount = 0
-            opts.onUpdate?.(cur)
-          } else {
-            stableCount += 1
-          }
-          if (!r.generating && stableCount >= 2) {
-            return lastText
-          }
+          continue
         }
-      } finally {
-        signal.removeEventListener('abort', onAbort)
+        if (cur !== lastText) {
+          lastText = cur
+          stableCount = 0
+          opts.onUpdate?.(cur)
+        } else {
+          stableCount += 1
+        }
+        if (!r.generating && stableCount >= 2) {
+          return lastText
+        }
       }
-    })
+    } finally {
+      signal.removeEventListener('abort', onAbort)
+    }
   }
 
   async cancelActive(): Promise<void> {

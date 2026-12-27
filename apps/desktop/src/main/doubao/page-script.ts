@@ -385,3 +385,40 @@ export function buildMenuItemPointScript(
     return { ok: true, x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), inside };
   `)
 }
+
+/**
+ * 删除本次任务在豆包侧新建的会话 —— 与豆包网页「删除对话」发出的同一个接口：
+ * POST /im/conversation/batch_del_user_conv（cmd 4171，conversation_type 3 = 工作模式对话）。
+ * 在同源页面上下文里 fetch（credentials: include，自动带登录 cookie），不经过页面 DOM。
+ * 注意 Content-Type 必须带「; encoding=utf-8」，否则豆包返回 712012002 不支持编码类型。
+ */
+export function buildDeleteConversationScript(conversationId: string): string {
+  return `(async () => {
+    const id = ${JSON.stringify(conversationId)};
+    try {
+      const qs = 'version_code=20800&language=zh&device_platform=web&doubao_device_platform=web&aid=497858&os=windows&real_aid=497858&pkg_type=release_version&pc_version=3.51.4&doubao_pc_version=3.51.4';
+      const body = {
+        cmd: 4171,
+        uplink_body: { batch_delete_user_conversation_uplink_body: { conversation_id: [id], delete_all: false, conversation_type: 3 } },
+        sequence_id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2),
+        channel: 2,
+        version: '1'
+      };
+      const r = await fetch('/im/conversation/batch_del_user_conv?' + qs, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json; encoding=utf-8' },
+        body: JSON.stringify(body)
+      });
+      const text = await r.text();
+      let j = null;
+      try { j = JSON.parse(text); } catch (e) {}
+      const dl = j && j.downlink_body && j.downlink_body.batch_delete_user_conversation_downlink_body;
+      const done = !!(dl && dl.result && dl.result[id] === true);
+      const ok = r.ok && !!j && j.status_code === 0 && done;
+      return { ok, status: r.status, statusCode: j ? j.status_code : null, desc: (j && j.status_desc) || text.slice(0, 200) };
+    } catch (e) {
+      return { ok: false, status: 0, statusCode: null, desc: String((e && e.message) || e) };
+    }
+  })()`
+}

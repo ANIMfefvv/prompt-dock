@@ -11,10 +11,10 @@ win:
   target:
     - nsis
     - zip
-  # 免安装便携版：PromptDock-0.3.1-win-x64.zip（解压后直接运行 PromptDock.exe）
+  # 免安装便携版：PromptDock-0.3.2-win-x64.zip（解压后直接运行 PromptDock.exe）
   artifactName: PromptDock-${version}-win-${arch}.${ext}
 nsis:
-  # 安装向导版：PromptDock-Setup-0.3.1-win-x64.exe（可选安装目录、创建桌面与开始菜单快捷方式）
+  # 安装向导版：PromptDock-Setup-0.3.2-win-x64.exe（可选安装目录、创建桌面与开始菜单快捷方式）
   artifactName: PromptDock-Setup-${version}-win-${arch}.${ext}
   oneClick: false
   perMachine: false

@@ -1,6 +1,6 @@
 {
   "name": "@promptdock/desktop",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "PromptDock desktop shell (Electron + Vue 3)",
   "license": "AGPL-3.0-only",

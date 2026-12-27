@@ -23,6 +23,7 @@ const defaultMode = ref(props.settings['optimize.defaultMode'] === 'basic-system
 const deepThink = ref(props.settings['optimize.deepThink'] === true)
 const webSearch = ref(props.settings['optimize.webSearch'] === true)
 const newChat = ref(props.settings['optimize.newChat'] !== false)
+const autoDeleteConversation = ref(props.settings['doubao.autoDeleteConversation'] !== false)
 
 function flash(text: string): void {
   msg.value = text
@@ -142,6 +143,15 @@ onUnmounted(() => {
             <span class="v mono">{{ status?.url || '—' }}</span>
           </div>
           <div class="row">
+            <span class="k">用完自动删豆包会话</span>
+            <div class="v end">
+              <span class="switch">
+                <input v-model="autoDeleteConversation" type="checkbox" @change="setKey('doubao.autoDeleteConversation', autoDeleteConversation)" />
+                <span class="track" />
+              </span>
+            </div>
+          </div>
+          <div class="row">
             <span class="k">选择器表</span>
             <span class="v mono">
               v{{ status?.selectorsVersion ?? '?' }} · {{ status?.selectorsSource === 'user' ? '用户文件' : '内置默认' }} ·
@@ -152,6 +162,8 @@ onUnmounted(() => {
             <span class="k">加载错误</span>
             <span class="v"><span class="error-box">{{ status.loadError }}</span></span>
           </div>
+
+          <div class="note pad">「用完自动删豆包会话」开启时（默认）：每次任务结束会自动删掉这次在豆包侧新建的那条会话，豆包聊天列表不再越堆越多；PromptDock 自己的历史记录照常保留。复用旧会话（关闭「每次新建对话」）时不会删。</div>
 
           <div class="row action-row">
             <button class="btn btn-tinted btn-sm" :disabled="checking" @click="runSelfCheck">

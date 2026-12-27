@@ -10,11 +10,11 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-1d1d1f?style=flat-square)](#platform)
 [![Electron](https://img.shields.io/badge/Electron-45-2b2e33?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org/)
 
-[**Download v0.3.1**](https://github.com/ANIMfefvv/prompt-dock/releases/latest) · [Website (中文 / EN)](https://animfefvv.github.io/prompt-dock/) · [MCP in 3 steps](#mcp-in-3-steps) · [Roadmap](#roadmap) · [中文](./README.md)
+[**Download v0.3.2**](https://github.com/ANIMfefvv/prompt-dock/releases/latest) · [Website (中文 / EN)](https://animfefvv.github.io/prompt-dock/) · [MCP in 3 steps](#mcp-in-3-steps) · [Roadmap](#roadmap) · [中文](./README.md)
 
-<img src="./docs/screenshot-workbench.png" alt="PromptDock v0.3.1 workbench: 8 quick entries on top, prompt input and model bar in the middle, result on the right, template library below" width="920" />
+<img src="./docs/screenshot-workbench.png" alt="PromptDock v0.3.2 workbench: 8 quick entries on top, prompt input and model bar in the middle, result on the right, template library below" width="920" />
 
-<sub>Real v0.3.1 UI · light-first, follows the system into dark mode · 8 quick entries + template library / favorites + the model bar under the prompt box</sub>
+<sub>Real v0.3.2 UI · light-first, follows the system into dark mode · 8 quick entries + template library / favorites + the model bar under the prompt box</sub>
 
 </div>
 
@@ -30,11 +30,13 @@ PromptDock is a local desktop prompt workbench that works in three directions:
 | Any API → your model | 24 built-in provider presets (12 China / 10 global / 2 local) plus a custom OpenAI-compatible endpoint: paste a key, fetch models, pick one | ✅ v0.3.1 |
 | You → Doubao's tools | A built-in local MCP server (30 tools) that Doubao / Cursor / Claude Code and any MCP client can call for optimize / templates / favorites / history / contexts / evaluation | ✅ v0.3.0 |
 
-- Current version: **v0.3.1 · P2.1 Model Center** (v0.1.0 scaffold → v0.2.0 core loop → v0.3.0 MCP + new UI → v0.3.1 model center + home quick entries)
+- Current version: **v0.3.2 · P2.1 Model Center** (v0.1.0 scaffold → v0.2.0 core loop → v0.3.0 MCP + new UI → v0.3.1 model center + home quick entries → v0.3.2 auto-cleanup of Doubao conversations)
 - License: AGPL-3.0-only ｜ Platform: Windows 10/11 x64 ｜ All data stays local (`%APPDATA%\promptdock`)
 
-## What's new in v0.3.1
+## What's new in v0.3.2
 
+- **Auto-cleanup of Doubao conversations (new in v0.3.2)**: when a Doubao-account task ends (done, failed or cancelled), PromptDock calls the same endpoint as Doubao's “Delete conversation” to remove the conversation it just created on the Doubao side — **your Doubao chat list no longer piles up** — while PromptDock's own history stays. Only conversations created by the task are deleted; a reused conversation (with “每次新建对话” off) is never deleted; a failed delete never affects the result and is retried after the next task. Switch it off in **Settings → Doubao web driver → 用完自动删豆包会话**.
+- **Real signed-in generation verified (v0.3.2)**: after QR sign-in the model list refreshes to 21 models; “Doubao 2.2 Turbo” (~20.6 s) and “DeepSeek V4.1 Flash + Low reasoning” (~42.2 s) both streamed real results, with the model capsule on the page matching the selection.
 - **Model Center**: a new **model bar** under the prompt box opens a picker with the **21 models in your Doubao account** (Auto / Doubao 2.2 Turbo / DeepSeek V4.1 Flash / Doubao 2.1 Lite & Pro / Kimi K3.2 & K3.1 / Qwen 4 & 3.8 / GLM 5.4 & 5.3 / MiniMax M4 / MiMo V2.6 / Step 5, with multiplier and promo labels) and **reasoning effort** (Auto / Low / Medium / High) — all on your own Doubao account quota, no API key.
 - **24 API providers, your pick**: grouped as All / China / Global / Local & custom — 12 in China (Ark, DeepSeek, Moonshot, Qwen, Zhipu, MiniMax, Qianfan, Spark, Hunyuan, StepFun, SiliconFlow, ModelScope), 10 global (OpenAI, Anthropic, Gemini, xAI, Mistral, Groq, OpenRouter, Together, Azure OpenAI, GitHub Models) and 2 local (Ollama, custom OpenAI-compatible endpoint). Paste a key → Save & fetch → test → use it from the model bar. Keys are encrypted by the OS (Windows DPAPI) and stay local; only the last 4 characters are shown.
 - **A home screen that shows what it does**: **8 quick entries** on top (optimize prompt / system prompt / iterate / evaluate / compare two versions / extract variables / image prompt / video prompt), example prompts, a **template library (20 built-in) and Favorites panel**, a variable-fill dialog, and one-click Favorite / Save-as-template on results.
@@ -64,6 +66,7 @@ PromptDock is a local desktop prompt workbench that works in three directions:
 | 🔌 | **Doubao connection** | Click the “豆包未连接” pill at the top right; the Doubao web page opens embedded at the bottom (`WebContentsView` + persistent `persist:doubao` partition). Log in once and stay logged in |
 | 🎛 | **Model bar** | The “模型” bar under the prompt box switches between Doubao account models (21 + reasoning effort) and connected API models; the workbench and MCP tools share the same selection |
 | 🧠 | **Doubao account models** | Pick a model straight from Doubao's Work-mode model menu — billed to your own Doubao personal quota; the default “自动（小额免费）” never touches the menu and behaves exactly like v0.3.0 |
+| 🧹 | **Auto-cleanup of Doubao conversations** | When a Doubao-account task ends, the conversation it created on the Doubao side is deleted through Doubao's own “Delete conversation” endpoint, so the Doubao chat list stays clean; PromptDock's history is kept; can be switched off in Settings |
 | 🔑 | **API providers** | 24 presets + a custom OpenAI-compatible endpoint (OpenAI-compatible / native Anthropic / native Gemini protocols); keys are OS-encrypted and only the last 4 characters are shown |
 | ✍️ | **Optimize** | Paste a prompt → pick “用户提示词 / 系统提示词” → “开始优化” (or `Ctrl / ⌘ + Enter`) → streamed result → copy with one click |
 | 🔁 | **Iterate** | Add a one-line revision request → get the next version; history keeps the version chain via `parent_id` |
@@ -79,7 +82,7 @@ PromptDock is a local desktop prompt workbench that works in three directions:
 > **Picking a specific Doubao account model requires signing in first**: log in once inside the embedded Doubao window (QR code / phone). In guest mode, choosing a specific model gets reset by Doubao, and PromptDock now tells you to sign in within ~10 seconds instead of hanging. The default “自动（小额免费）” behaves the same as v0.3.0 once logged in.
 
 > [!WARNING]
-> Current limits: verified on Windows only; the installer is unsigned (SmartScreen shows “Unknown publisher” — choose “More info → Run anyway”); `generate_image` / `generate_video` are v0.5.0 placeholders (they return a clear message); **the API provider pipeline was verified against a local mock OpenAI-compatible server, not against real keys for each provider**; picking specific Doubao account models relies on the embedded page's Work-mode model menu structure, which Doubao redesigns may break (update `selectors.json`); long logged-in sessions are untested.
+> Current limits: verified on Windows only; the installer is unsigned (SmartScreen shows “Unknown publisher” — choose “More info → Run anyway”); `generate_image` / `generate_video` are v0.5.0 placeholders (they return a clear message); **the API provider pipeline was verified against a local mock OpenAI-compatible server, not against real keys for each provider**; picking specific Doubao account models relies on the embedded page's Work-mode model menu structure, and the auto-cleanup relies on Doubao's delete-conversation endpoint, which Doubao redesigns may break (update `selectors.json` / that endpoint accordingly); long logged-in sessions are untested.
 
 Security baseline: `contextIsolation` / `sandbox` / no Node in renderer / blocked new windows and cross-origin navigation / renderer CSP; the embedded Doubao page has no preload and no Electron privileges. The MCP server binds to `127.0.0.1` only and checks the `Host` header and a Bearer token (constant-time compare), rejecting non-local origins. API keys are encrypted with Electron `safeStorage` (DPAPI on Windows).
 
@@ -119,12 +122,12 @@ Security baseline: `contextIsolation` / `sandbox` / no Node in renderer / blocke
 
 ## Download & install
 
-Grab either file for `v0.3.1` from [Releases](https://github.com/ANIMfefvv/prompt-dock/releases/latest):
+Grab either file for `v0.3.2` from [Releases](https://github.com/ANIMfefvv/prompt-dock/releases/latest):
 
 | File | Format | How to use |
 |---|---|---|
-| `PromptDock-Setup-0.3.1-win-x64.exe` | Installer wizard (NSIS) | Double-click to install; choose the folder; desktop / Start-menu shortcuts are created; uninstall from Apps & features |
-| `PromptDock-0.3.1-win-x64.zip` | Portable zip | Unzip anywhere and run `PromptDock.exe` (data still lives in `%APPDATA%\promptdock`) |
+| `PromptDock-Setup-0.3.2-win-x64.exe` | Installer wizard (NSIS) | Double-click to install; choose the folder; desktop / Start-menu shortcuts are created; uninstall from Apps & features |
+| `PromptDock-0.3.2-win-x64.zip` | Portable zip | Unzip anywhere and run `PromptDock.exe` (data still lives in `%APPDATA%\promptdock`) |
 
 > If SmartScreen shows up on first launch, choose “More info → Run anyway”.
 
@@ -143,10 +146,10 @@ Grab either file for `v0.3.1` from [Releases](https://github.com/ANIMfefvv/promp
 ## Project layout
 
 <details>
-<summary>Expand: v0.3.1 layout</summary>
+<summary>Expand: v0.3.2 layout</summary>
 
 ```
-v0.3.1/
+v0.3.2/
 ├─ LICENSE / README.md / README.en.md / CHANGELOG.md / CONTRIBUTING.md / SECURITY.md
 ├─ .github/workflows/         ci.yml (typecheck + build), release.yml (tag → installer + Release), pages.yml (website)
 ├─ scripts/release-notes.mjs  Release body generator (CHANGELOG → bilingual body + Commits + Full Changelog)
@@ -185,7 +188,7 @@ pnpm dev            # start Electron in dev mode
 pnpm typecheck      # typecheck main + renderer
 pnpm build          # build into apps/desktop/out
 pnpm dist:win       # build the Windows installer + portable zip into apps/desktop/release
-pnpm release:notes  # dry-run the Release body (--tag v0.3.1)
+pnpm release:notes  # dry-run the Release body (--tag v0.3.2)
 ```
 
 > [!TIP]
@@ -201,7 +204,8 @@ One stage per version, one folder per version (every version folder is a complet
 | v0.1.0 | P0 Scaffold | Project skeleton, packaging, CI, open-source files |
 | v0.2.0 | P1 Core loop | Embedded Doubao web driver + basic optimize / iterate / history |
 | v0.3.0 | P2 Bidirectional MCP | Local MCP server (30 tools) + Apple-style UI + installer & portable zip + website + automated release notes |
-| **v0.3.1** | **P2.1 Model Center** | **Model bar + Model Center (21 Doubao account models + 24 API providers) + 8 home quick entries + template & favorites panels + project switching (current)** |
+| v0.3.1 | P2.1 Model Center | Model bar + Model Center (21 Doubao account models + 24 API providers) + 8 home quick entries + template & favorites panels + project switching |
+| **v0.3.2** | **P2.1 Model Center · polish** | **Auto-cleanup of Doubao-side conversations (no more piling “新对话” entries) + real signed-in generation verified (current)** |
 | v0.4.0 | P3 Full workbench | Templates / favorites / contexts / multi-turn / variables / evaluation UI |
 | v0.5.0 | P4 More capabilities | Image / video (`generate_image` / `generate_video` go live) + more provider capabilities |
 | v1.0.0 | P5 Migration & launch | One-click import from PromptOptimizer + i18n + public launch |
@@ -215,7 +219,7 @@ One stage per version, one folder per version (every version folder is a complet
 
 ## Disclaimer
 
-PromptDock is a personal open-source project and is not affiliated with ByteDance or Doubao. Automating your Doubao session (including the Work-mode model menu) relies on Doubao's own web capabilities, your own login and your own account quota; use it for personal learning only and follow Doubao's terms — you bear the account risk yourself.
+PromptDock is a personal open-source project and is not affiliated with ByteDance or Doubao. Automating your Doubao session (including the Work-mode model menu and deleting conversations) relies on Doubao's own web capabilities, your own login and your own account quota; use it for personal learning only and follow Doubao's terms — you bear the account risk yourself.
 
 ## License
 

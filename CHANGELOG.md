@@ -4,6 +4,29 @@
 
 > 从 v0.3.0 起，每个版本的正文由 `Highlights` / `Changes` / `Fixes` 三个英文小节组成，**每条一行中文 + 一行英文**；GitHub Release 正文由 `scripts/release-notes.mjs` 从本文件自动生成（再追加 `Commits` 与 `Full Changelog`）。改 Release 文案只改这里。
 
+## [0.3.2] - 2026-12-27
+
+**阶段：P2.1 模型中心 · 豆包账号通道打磨**（用完自动删豆包侧会话 + 登录后真实生成实测）
+
+### Highlights
+
+- **用完自动删豆包会话**：豆包账号每次任务结束后，PromptDock 自动调用豆包「删除对话」的同一个接口（`batch_del_user_conv`）删掉这次新建的那条会话；豆包聊天列表不再越堆越多，PromptDock 自己的历史照常保留。可在 设置 → 豆包网页驱动 关闭。
+  Auto-cleanup of Doubao conversations: after each Doubao-account task, PromptDock calls the same endpoint as Doubao's “Delete conversation” (`batch_del_user_conv`) to remove the conversation it just created — the Doubao chat list no longer piles up while PromptDock keeps its own history. Can be switched off in Settings → Doubao web driver.
+- **登录后真实生成已实测**：扫码登录后刷新出 21 个豆包账号模型；实测「豆包 2.2 Turbo」（约 20.6 秒）与「DeepSeek V4.1 Flash + 推理强度 低」（约 42.2 秒）都真实流式出结果，豆包页面上的模型胶囊同步显示所选模型与推理强度。
+  Real signed-in generation verified: after QR sign-in the model list refreshes to all 21 Doubao account models; real streaming runs with “Doubao 2.2 Turbo” (~20.6 s) and “DeepSeek V4.1 Flash + Low reasoning” (~42.2 s) both completed, with the model capsule on the page matching the choice.
+
+### Changes
+
+- 豆包网页驱动：新增设置项 `doubao.autoDeleteConversation`（默认开），设置页「豆包网页驱动」卡片新增开关和说明；只删「任务开始前不存在、发送后新出现」的会话，复用旧会话（关闭「每次新建对话」）时不删；删除失败不影响任务结果，并在下一次任务结束时自动补删。
+  Doubao web driver: new setting `doubao.autoDeleteConversation` (on by default) with a switch and note in Settings → Doubao web driver; only conversations that did not exist before the task are deleted, a reused conversation is never deleted, and a failed delete never affects the task result — it is retried after the next task.
+- 文档与官网更新到 v0.3.2：下载文件名切换为 `PromptDock-Setup-0.3.2-win-x64.exe` / `PromptDock-0.3.2-win-x64.zip`，边界说明按实测结果更新（豆包账号模型登录后真实生成已实测；API 服务商仍为 mock 实测、安装包未签名）。
+  Docs and landing site updated to v0.3.2: download names switched to `PromptDock-Setup-0.3.2-win-x64.exe` / `PromptDock-0.3.2-win-x64.zip`, and the known-limits note now reflects the real tests (signed-in Doubao account generation verified; API providers still mock-tested only; installers still unsigned).
+
+### Fixes
+
+- 修复豆包账号通道在豆包侧留下痕迹的问题：以前每次任务都会在豆包聊天列表里多出一条「新对话」，现在任务结束即自动删除。
+  Fixed the Doubao-account channel leaving traces behind: every task used to add a “新对话” entry to the Doubao chat list; it is now removed automatically when the task ends.
+
 ## [0.3.1] - 2026-12-27
 
 **阶段：P2.1 模型中心**（模型条 + 模型中心：豆包账号内 21 个模型 + 24 家 API 服务商预设与自定义接口；首页功能入口 / 模板与收藏 / 示例 / 项目切换）

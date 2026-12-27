@@ -148,7 +148,13 @@ function parseBounds(v: unknown): Rectangle {
   return { x: num(b.x), y: num(b.y), width: num(b.width), height: num(b.height) }
 }
 
-const SETTING_KEYS = new Set(['optimize.defaultMode', 'optimize.deepThink', 'optimize.webSearch', 'optimize.newChat'])
+const SETTING_KEYS = new Set([
+  'optimize.defaultMode',
+  'optimize.deepThink',
+  'optimize.webSearch',
+  'optimize.newChat',
+  'doubao.autoDeleteConversation'
+])
 
 function registerIpcHandlers(): void {
   const database = db as AppDb
@@ -424,7 +430,10 @@ if (!gotTheLock) {
     const stale = db.markStaleRunningAsError()
     if (stale > 0) console.warn(`[db] ${stale} stale running history rows marked as error`)
 
-    driver = new DoubaoWebDriver(() => mainWindow)
+    // 用完自动删豆包会话（v0.3.2）：默认开，设置项 doubao.autoDeleteConversation=false 可关
+    driver = new DoubaoWebDriver(() => mainWindow, {
+      autoDeleteConversation: () => db?.getSetting<boolean>('doubao.autoDeleteConversation', true) !== false
+    })
     const doubaoProvider = new DoubaoWebProvider(driver)
     router = new ModelRouter(db, doubaoProvider, driver)
     const r = router
